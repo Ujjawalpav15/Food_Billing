@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/customer.dart';
+import '../../domain/meal_auto_sync_service.dart';
 import '../../providers/customer_provider.dart';
+import '../../providers/daily_entry_provider.dart';
+import '../../providers/monthly_bill_provider.dart';
+import '../../providers/payment_provider.dart';
 
 /// Modal bottom sheet for adding a new customer or editing an existing one.
 class AddEditCustomerDialog extends StatefulWidget {
@@ -31,6 +35,8 @@ class _AddEditCustomerDialogState extends State<AddEditCustomerDialog> {
   late final TextEditingController _phoneController;
   late final TextEditingController _notesController;
 
+  late bool _autoLunch;
+  late bool _autoDinner;
   bool _isSubmitting = false;
 
   bool get _isEditing => widget.customer != null;
@@ -43,6 +49,8 @@ class _AddEditCustomerDialogState extends State<AddEditCustomerDialog> {
         TextEditingController(text: widget.customer?.phoneNumber ?? '');
     _notesController =
         TextEditingController(text: widget.customer?.notes ?? '');
+    _autoLunch = widget.customer?.autoLunch ?? true;
+    _autoDinner = widget.customer?.autoDinner ?? true;
   }
 
   @override
@@ -51,6 +59,14 @@ class _AddEditCustomerDialogState extends State<AddEditCustomerDialog> {
     _phoneController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  T? _tryRead<T>() {
+    try {
+      return Provider.of<T>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _submit() async {
@@ -67,13 +83,24 @@ class _AddEditCustomerDialogState extends State<AddEditCustomerDialog> {
         name: _nameController.text,
         phoneNumber: _phoneController.text,
         notes: _notesController.text,
+        autoLunch: _autoLunch,
+        autoDinner: _autoDinner,
       );
     } else {
       success = await provider.addCustomer(
         name: _nameController.text,
         phoneNumber: _phoneController.text,
         notes: _notesController.text,
+        autoLunch: _autoLunch,
+        autoDinner: _autoDinner,
       );
+    }
+
+    if (success) {
+      await _tryRead<MealAutoSyncService>()?.syncMeals();
+      await _tryRead<DailyEntryProvider>()?.reload();
+      _tryRead<MonthlyBillProvider>()?.loadBills();
+      _tryRead<PaymentProvider>()?.loadPayments();
     }
 
     if (!mounted) return;
@@ -230,6 +257,50 @@ class _AddEditCustomerDialogState extends State<AddEditCustomerDialog> {
                   hintText: 'e.g., Room 102, KMC College, vegetarian only',
                   prefixIcon: Icon(Icons.notes_outlined),
                   alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Regular Meal Auto-Billing Toggles
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
+                      child: Text(
+                        'Regular Daily Meals (Auto-Billed)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      secondary: const Icon(Icons.wb_sunny_outlined,
+                          color: AppColors.lunch, size: 20),
+                      title: const Text('Regular Lunch'),
+                      subtitle: const Text('Auto-bill Lunch daily unless cancelled'),
+                      value: _autoLunch,
+                      onChanged: (v) => setState(() => _autoLunch = v),
+                    ),
+                    const Divider(height: 1, indent: 14, endIndent: 14),
+                    SwitchListTile(
+                      dense: true,
+                      secondary: const Icon(Icons.nights_stay_outlined,
+                          color: AppColors.dinner, size: 20),
+                      title: const Text('Regular Dinner'),
+                      subtitle: const Text('Auto-bill Dinner daily unless cancelled'),
+                      value: _autoDinner,
+                      onChanged: (v) => setState(() => _autoDinner = v),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 24),

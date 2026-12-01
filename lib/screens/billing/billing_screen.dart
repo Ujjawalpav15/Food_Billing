@@ -119,7 +119,7 @@ class _BillingScreenState extends State<BillingScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Reload',
-            onPressed: provider.loadBills,
+            onPressed: provider.syncAndLoadBills,
           ),
         ],
       ),
@@ -383,7 +383,7 @@ class _BillingScreenState extends State<BillingScreen> {
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            '${bill.breakfastCount} B • ${bill.dinnerCount} D • ${MoneyUtils.formatNprFromPaisa(bill.additionalItemsTotalPaisa)} extras',
+                                            '${bill.lunchCount} L • ${bill.dinnerCount} D • ${MoneyUtils.formatNprFromPaisa(bill.additionalItemsTotalPaisa)} extras',
                                             style: const TextStyle(
                                               fontSize: 12,
                                               color: AppColors.textSecondary,

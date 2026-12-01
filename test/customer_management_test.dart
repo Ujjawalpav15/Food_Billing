@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:food_billing/data/models/models.dart';
 import 'package:food_billing/data/repositories/customer_repository.dart';
 import 'package:food_billing/providers/customer_provider.dart';
@@ -74,7 +75,7 @@ class _FakeCustomerRepository implements CustomerRepository {
   }
 
   @override
-  Stream<dynamic> watchAll() => const Stream.empty();
+  Stream<BoxEvent> watchAll() => const Stream.empty();
 }
 
 void main() {

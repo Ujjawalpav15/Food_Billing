@@ -7,9 +7,9 @@ MealEntry makeMealEntry({
   required String id,
   required String customerId,
   required DateTime date,
-  bool hadBreakfast = false,
+  bool hadLunch = false,
   bool hadDinner = false,
-  int breakfastPricePaisa = 8500,
+  int lunchPricePaisa = 8500,
   int dinnerPricePaisa = 8500,
 }) {
   final now = DateTime.now();
@@ -17,9 +17,9 @@ MealEntry makeMealEntry({
     id: id,
     customerId: customerId,
     date: date,
-    hadBreakfast: hadBreakfast,
+    hadLunch: hadLunch,
     hadDinner: hadDinner,
-    breakfastPricePaisa: breakfastPricePaisa,
+    lunchPricePaisa: lunchPricePaisa,
     dinnerPricePaisa: dinnerPricePaisa,
     createdAt: now,
     updatedAt: now,
@@ -102,19 +102,19 @@ void main() {
   // ═══════════════════════════════════════════════════════════════
 
   group('BillingEngine — Meal Counts', () {
-    test('counts breakfasts correctly', () {
+    test('counts lunches correctly', () {
       final entries = [
-        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadBreakfast: true),
-        makeMealEntry(id: 'e2', customerId: customerId, date: nov2, hadBreakfast: true, hadDinner: true),
+        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadLunch: true),
+        makeMealEntry(id: 'e2', customerId: customerId, date: nov2, hadLunch: true, hadDinner: true),
         makeMealEntry(id: 'e3', customerId: customerId, date: nov3, hadDinner: true),
       ];
-      expect(BillingEngine.countBreakfasts(entries), 2);
+      expect(BillingEngine.countLunches(entries), 2);
     });
 
     test('counts dinners correctly', () {
       final entries = [
-        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadBreakfast: true),
-        makeMealEntry(id: 'e2', customerId: customerId, date: nov2, hadBreakfast: true, hadDinner: true),
+        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadLunch: true),
+        makeMealEntry(id: 'e2', customerId: customerId, date: nov2, hadLunch: true, hadDinner: true),
         makeMealEntry(id: 'e3', customerId: customerId, date: nov3, hadDinner: true),
       ];
       expect(BillingEngine.countDinners(entries), 2);
@@ -124,7 +124,7 @@ void main() {
       final entries = [
         makeMealEntry(id: 'e1', customerId: customerId, date: nov1),
       ];
-      expect(BillingEngine.countBreakfasts(entries), 0);
+      expect(BillingEngine.countLunches(entries), 0);
       expect(BillingEngine.countDinners(entries), 0);
     });
   });
@@ -136,9 +136,9 @@ void main() {
           id: 'e1',
           customerId: customerId,
           date: nov1,
-          hadBreakfast: true,
+          hadLunch: true,
           hadDinner: true,
-          breakfastPricePaisa: 8500,
+          lunchPricePaisa: 8500,
           dinnerPricePaisa: 8500,
         ),
       ];
@@ -146,14 +146,14 @@ void main() {
       expect(BillingEngine.totalMealChargePaisa(entries), 17000);
     });
 
-    test('customer consumes only breakfast', () {
+    test('customer consumes only lunch', () {
       final entries = [
         makeMealEntry(
           id: 'e1',
           customerId: customerId,
           date: nov1,
-          hadBreakfast: true,
-          breakfastPricePaisa: 8500,
+          hadLunch: true,
+          lunchPricePaisa: 8500,
           dinnerPricePaisa: 8500,
         ),
       ];
@@ -167,7 +167,7 @@ void main() {
           customerId: customerId,
           date: nov1,
           hadDinner: true,
-          breakfastPricePaisa: 8500,
+          lunchPricePaisa: 8500,
           dinnerPricePaisa: 8500,
         ),
       ];
@@ -180,7 +180,7 @@ void main() {
           id: 'e1',
           customerId: customerId,
           date: nov1,
-          hadBreakfast: false,
+          hadLunch: false,
           hadDinner: false,
         ),
       ];
@@ -189,9 +189,9 @@ void main() {
 
     test('customer skips multiple days — only charged for consumed meals', () {
       final entries = [
-        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadBreakfast: true, breakfastPricePaisa: 8500, dinnerPricePaisa: 8500),
+        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadLunch: true, lunchPricePaisa: 8500, dinnerPricePaisa: 8500),
         makeMealEntry(id: 'e2', customerId: customerId, date: nov2), // skipped
-        makeMealEntry(id: 'e3', customerId: customerId, date: nov3, hadDinner: true, breakfastPricePaisa: 8500, dinnerPricePaisa: 8500),
+        makeMealEntry(id: 'e3', customerId: customerId, date: nov3, hadDinner: true, lunchPricePaisa: 8500, dinnerPricePaisa: 8500),
       ];
       // 8500 + 8500 = 17000 paisa (Rs. 170)
       expect(BillingEngine.totalMealChargePaisa(entries), 17000);
@@ -204,14 +204,14 @@ void main() {
           id: 'e1',
           customerId: customerId,
           date: nov1,
-          hadBreakfast: true,
+          hadLunch: true,
           hadDinner: true,
-          breakfastPricePaisa: 7500, // old price Rs. 75
+          lunchPricePaisa: 7500, // old price Rs. 75
           dinnerPricePaisa: 7500,
         ),
       ];
       // Should compute with Rs. 75 not any current price
-      expect(BillingEngine.totalBreakfastChargePaisa(entries), 7500);
+      expect(BillingEngine.totalLunchChargePaisa(entries), 7500);
       expect(BillingEngine.totalDinnerChargePaisa(entries), 7500);
       expect(BillingEngine.totalMealChargePaisa(entries), 15000);
     });
@@ -326,8 +326,8 @@ void main() {
   group('BillingEngine — Monthly Bill Calculation', () {
     test('full month calculation — no previous balance, no adjustments', () {
       final mealEntries = [
-        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadBreakfast: true, hadDinner: true, breakfastPricePaisa: 8500, dinnerPricePaisa: 8500),
-        makeMealEntry(id: 'e2', customerId: customerId, date: nov2, hadBreakfast: true, breakfastPricePaisa: 8500, dinnerPricePaisa: 8500),
+        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadLunch: true, hadDinner: true, lunchPricePaisa: 8500, dinnerPricePaisa: 8500),
+        makeMealEntry(id: 'e2', customerId: customerId, date: nov2, hadLunch: true, lunchPricePaisa: 8500, dinnerPricePaisa: 8500),
       ];
       final additionalEntries = [
         makeAdditionalEntry(id: 'a1', customerId: customerId, date: nov1, quantity: 2, unitPricePaisa: 2000),
@@ -347,9 +347,9 @@ void main() {
         previousBalancePaisa: 0,
       );
 
-      // Breakfast: 2 × 8500 = 17000
-      expect(result.breakfastCount, 2);
-      expect(result.breakfastTotalPaisa, 17000);
+      // Lunch: 2 × 8500 = 17000
+      expect(result.lunchCount, 2);
+      expect(result.lunchTotalPaisa, 17000);
 
       // Dinner: 1 × 8500 = 8500
       expect(result.dinnerCount, 1);
@@ -367,7 +367,7 @@ void main() {
 
     test('previous balance carries over correctly', () {
       final mealEntries = [
-        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadBreakfast: true, hadDinner: true, breakfastPricePaisa: 8500, dinnerPricePaisa: 8500),
+        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadLunch: true, hadDinner: true, lunchPricePaisa: 8500, dinnerPricePaisa: 8500),
       ];
       final result = BillingEngine.calculateMonthlyBill(
         customerId: customerId,
@@ -388,7 +388,7 @@ void main() {
 
     test('overpayment creates credit (negative outstanding balance)', () {
       final mealEntries = [
-        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadDinner: true, breakfastPricePaisa: 8500, dinnerPricePaisa: 8500),
+        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadDinner: true, lunchPricePaisa: 8500, dinnerPricePaisa: 8500),
       ];
       final payments = [
         makePayment(id: 'p1', customerId: customerId, paymentDate: nov1, amountPaisa: 20000), // Rs. 200
@@ -412,7 +412,7 @@ void main() {
 
     test('month-end totals with discount adjustment', () {
       final mealEntries = [
-        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadBreakfast: true, hadDinner: true, breakfastPricePaisa: 8500, dinnerPricePaisa: 8500),
+        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadLunch: true, hadDinner: true, lunchPricePaisa: 8500, dinnerPricePaisa: 8500),
       ];
       final adjustments = [
         makeAdjustment(id: 'adj1', customerId: customerId, amountPaisa: -5000), // Rs. 50 discount
@@ -456,7 +456,7 @@ void main() {
   group('BillingEngine — Overall Outstanding Balance', () {
     test('computes overall outstanding from all history', () {
       final meals = [
-        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadBreakfast: true, hadDinner: true, breakfastPricePaisa: 8500, dinnerPricePaisa: 8500),
+        makeMealEntry(id: 'e1', customerId: customerId, date: nov1, hadLunch: true, hadDinner: true, lunchPricePaisa: 8500, dinnerPricePaisa: 8500),
       ];
       final additional = [
         makeAdditionalEntry(id: 'a1', customerId: customerId, date: nov1, quantity: 2, unitPricePaisa: 2000),
@@ -485,8 +485,8 @@ void main() {
     test('totalPaisa computed correctly for both meals', () {
       final entry = makeMealEntry(
         id: 'e1', customerId: customerId, date: nov1,
-        hadBreakfast: true, hadDinner: true,
-        breakfastPricePaisa: 8500, dinnerPricePaisa: 8500,
+        hadLunch: true, hadDinner: true,
+        lunchPricePaisa: 8500, dinnerPricePaisa: 8500,
       );
       expect(entry.totalPaisa, 17000);
     });

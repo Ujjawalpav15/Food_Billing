@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:food_billing/data/models/models.dart';
 import 'package:food_billing/data/repositories/menu_item_repository.dart';
 import 'package:food_billing/providers/menu_item_provider.dart';
@@ -108,7 +109,7 @@ class _FakeMenuItemRepository implements MenuItemRepository {
   }
 
   @override
-  Stream<dynamic> watchAll() => const Stream.empty();
+  Stream<BoxEvent> watchAll() => const Stream.empty();
 }
 
 void main() {

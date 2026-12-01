@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:food_billing/data/models/models.dart';
 import 'package:food_billing/data/repositories/additional_item_entry_repository.dart';
 import 'package:food_billing/data/repositories/meal_entry_repository.dart';
@@ -61,7 +62,7 @@ class _FakeMealRepo implements MealEntryRepository {
   }
 
   @override
-  Stream<dynamic> watchAll() => const Stream.empty();
+  Stream<BoxEvent> watchAll() => const Stream.empty();
 }
 
 class _FakeExtraRepo implements AdditionalItemEntryRepository {
@@ -120,7 +121,7 @@ class _FakeExtraRepo implements AdditionalItemEntryRepository {
   }
 
   @override
-  Stream<dynamic> watchAll() => const Stream.empty();
+  Stream<BoxEvent> watchAll() => const Stream.empty();
 }
 
 class _FakeShopRepo implements ShopProfileRepository {
@@ -140,9 +141,7 @@ class _FakeShopRepo implements ShopProfileRepository {
   }
 
   @override
-  Future<void> updateProfile(ShopProfile profile) async {
-    _profile = profile;
-  }
+  Stream<BoxEvent> watch() => const Stream.empty();
 }
 
 void main() {
@@ -163,7 +162,7 @@ void main() {
           ownerName: 'Ram',
           phoneNumber: '9800000000',
           address: 'Kathmandu',
-          defaultBreakfastPricePaisa: 8500, // Rs. 85
+          defaultLunchPricePaisa: 8500, // Rs. 85
           defaultDinnerPricePaisa: 9000,    // Rs. 90
           createdAt: now,
           updatedAt: now,
@@ -177,26 +176,26 @@ void main() {
     });
 
     test('Initial counts are zero', () {
-      expect(provider.totalBreakfastCount, 0);
+      expect(provider.totalLunchCount, 0);
       expect(provider.totalDinnerCount, 0);
       expect(provider.totalExtraItemsCount, 0);
     });
 
-    test('Toggle breakfast creates entry and snapshots current profile price',
+    test('Toggle lunch creates entry and snapshots current profile price',
         () async {
-      await provider.toggleBreakfast('cust1');
+      await provider.toggleLunch('cust1');
 
-      expect(provider.totalBreakfastCount, 1);
+      expect(provider.totalLunchCount, 1);
       final entry = provider.getMealEntryForCustomer('cust1');
       expect(entry, isNotNull);
-      expect(entry!.hadBreakfast, isTrue);
+      expect(entry!.hadLunch, isTrue);
       expect(entry.hadDinner, isFalse);
-      expect(entry.breakfastPricePaisa, 8500); // Snapshotted Rs. 85
+      expect(entry.lunchPricePaisa, 8500); // Snapshotted Rs. 85
 
       // Toggle off
-      await provider.toggleBreakfast('cust1');
-      expect(provider.totalBreakfastCount, 0);
-      expect(provider.getMealEntryForCustomer('cust1')!.hadBreakfast, isFalse);
+      await provider.toggleLunch('cust1');
+      expect(provider.totalLunchCount, 0);
+      expect(provider.getMealEntryForCustomer('cust1')!.hadLunch, isFalse);
     });
 
     test('Toggle dinner sets hadDinner to true with snapshotted dinner price',
@@ -206,7 +205,7 @@ void main() {
       expect(provider.totalDinnerCount, 1);
       final entry = provider.getMealEntryForCustomer('cust1');
       expect(entry, isNotNull);
-      expect(entry!.hadBreakfast, isFalse);
+      expect(entry!.hadLunch, isFalse);
       expect(entry.hadDinner, isTrue);
       expect(entry.dinnerPricePaisa, 9000); // Snapshotted Rs. 90
     });
@@ -251,7 +250,7 @@ void main() {
       expect(extras.first.totalPaisa, 9000);
     });
 
-    test('Bulk set breakfast sets breakfast for all customers', () async {
+    test('Bulk set lunch sets lunch for all customers', () async {
       final now = DateTime.now();
       final customers = [
         Customer(
@@ -268,24 +267,24 @@ void main() {
         ),
       ];
 
-      await provider.bulkSetBreakfast(customers, true);
-      expect(provider.totalBreakfastCount, 2);
+      await provider.bulkSetLunch(customers, true);
+      expect(provider.totalLunchCount, 2);
 
-      await provider.bulkSetBreakfast(customers, false);
-      expect(provider.totalBreakfastCount, 0);
+      await provider.bulkSetLunch(customers, false);
+      expect(provider.totalLunchCount, 0);
     });
 
     test('Date navigation isolates entries by date', () async {
-      await provider.toggleBreakfast('cust1');
-      expect(provider.totalBreakfastCount, 1);
+      await provider.toggleLunch('cust1');
+      expect(provider.totalLunchCount, 1);
 
       // Navigate to previous day
       provider.goToPreviousDay();
-      expect(provider.totalBreakfastCount, 0);
+      expect(provider.totalLunchCount, 0);
 
       // Navigate back to today
       provider.goToNextDay();
-      expect(provider.totalBreakfastCount, 1);
+      expect(provider.totalLunchCount, 1);
     });
   });
 }

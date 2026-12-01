@@ -123,12 +123,12 @@ class CustomerLedgerProvider extends ChangeNotifier {
   int get filteredPaymentsPaisa =>
       filteredItems.where((i) => i.amountPaisa < 0).fold(0, (sum, i) => sum + (-i.amountPaisa));
 
-  /// Breakfast count in the filtered view.
-  int get filteredBreakfastCount {
+  /// Lunch count in the filtered view.
+  int get filteredLunchCount {
     int count = 0;
     for (final item in filteredItems) {
       if (item.originalObject is MealEntry) {
-        if ((item.originalObject as MealEntry).hadBreakfast) count++;
+        if ((item.originalObject as MealEntry).hadLunch) count++;
       }
     }
     return count;
@@ -199,9 +199,9 @@ class CustomerLedgerProvider extends ChangeNotifier {
       final rawList = <_RawLedgerEntry>[];
 
       for (final m in meals) {
-        if (m.hadBreakfast || m.hadDinner) {
+        if (m.hadLunch || m.hadDinner) {
           final parts = <String>[];
-          if (m.hadBreakfast) parts.add('Breakfast');
+          if (m.hadLunch) parts.add('Lunch');
           if (m.hadDinner) parts.add('Dinner');
           rawList.add(
             _RawLedgerEntry(

@@ -8,27 +8,27 @@ class BillingEngine {
 
   // ─── Meal Charges ───────────────────────────────────────────────
 
-  /// Count how many breakfasts a customer had in a given period.
-  static int countBreakfasts(List<MealEntry> entries) =>
-      entries.where((e) => e.hadBreakfast).length;
+  /// Count how many lunches a customer had in a given period.
+  static int countLunches(List<MealEntry> entries) =>
+      entries.where((e) => e.hadLunch).length;
 
   /// Count how many dinners a customer had in a given period.
   static int countDinners(List<MealEntry> entries) =>
       entries.where((e) => e.hadDinner).length;
 
-  /// Total breakfast charges for the period (uses price recorded at time of entry).
-  static int totalBreakfastChargePaisa(List<MealEntry> entries) =>
+  /// Total lunch charges for the period (uses price recorded at time of entry).
+  static int totalLunchChargePaisa(List<MealEntry> entries) =>
       entries.fold(
-          0, (sum, e) => sum + (e.hadBreakfast ? e.breakfastPricePaisa : 0));
+          0, (sum, e) => sum + (e.hadLunch ? e.lunchPricePaisa : 0));
 
   /// Total dinner charges for the period.
   static int totalDinnerChargePaisa(List<MealEntry> entries) =>
       entries.fold(
           0, (sum, e) => sum + (e.hadDinner ? e.dinnerPricePaisa : 0));
 
-  /// Total meal charges (breakfast + dinner).
+  /// Total meal charges (lunch + dinner).
   static int totalMealChargePaisa(List<MealEntry> entries) =>
-      totalBreakfastChargePaisa(entries) + totalDinnerChargePaisa(entries);
+      totalLunchChargePaisa(entries) + totalDinnerChargePaisa(entries);
 
   // ─── Additional Item Charges ────────────────────────────────────
 
@@ -66,16 +66,16 @@ class BillingEngine {
     required List<Payment> paymentsThisMonth,
     required int previousBalancePaisa,
   }) {
-    final breakfastCount = countBreakfasts(mealEntries);
+    final lunchCount = countLunches(mealEntries);
     final dinnerCount = countDinners(mealEntries);
-    final breakfastTotal = totalBreakfastChargePaisa(mealEntries);
+    final lunchTotal = totalLunchChargePaisa(mealEntries);
     final dinnerTotal = totalDinnerChargePaisa(mealEntries);
     final additionalTotal = totalAdditionalItemChargePaisa(additionalEntries);
     final adjustmentsTotal = totalAdjustmentsPaisa(adjustments);
     final paymentsTotal = totalPaymentsPaisa(paymentsThisMonth);
 
     final currentCharges =
-        breakfastTotal + dinnerTotal + additionalTotal + adjustmentsTotal;
+        lunchTotal + dinnerTotal + additionalTotal + adjustmentsTotal;
     final outstanding =
         previousBalancePaisa + currentCharges - paymentsTotal;
 
@@ -83,9 +83,9 @@ class BillingEngine {
       customerId: customerId,
       year: year,
       month: month,
-      breakfastCount: breakfastCount,
+      lunchCount: lunchCount,
       dinnerCount: dinnerCount,
-      breakfastTotalPaisa: breakfastTotal,
+      lunchTotalPaisa: lunchTotal,
       dinnerTotalPaisa: dinnerTotal,
       additionalItemsTotalPaisa: additionalTotal,
       adjustmentsTotalPaisa: adjustmentsTotal,
@@ -119,9 +119,9 @@ class MonthlyBillResult {
   final String customerId;
   final int year;
   final int month;
-  final int breakfastCount;
+  final int lunchCount;
   final int dinnerCount;
-  final int breakfastTotalPaisa;
+  final int lunchTotalPaisa;
   final int dinnerTotalPaisa;
   final int additionalItemsTotalPaisa;
   final int adjustmentsTotalPaisa;
@@ -134,9 +134,9 @@ class MonthlyBillResult {
     required this.customerId,
     required this.year,
     required this.month,
-    required this.breakfastCount,
+    required this.lunchCount,
     required this.dinnerCount,
-    required this.breakfastTotalPaisa,
+    required this.lunchTotalPaisa,
     required this.dinnerTotalPaisa,
     required this.additionalItemsTotalPaisa,
     required this.adjustmentsTotalPaisa,

@@ -420,8 +420,8 @@ class _CustomerLedgerView extends StatelessWidget {
                         children: [
                           _MiniChip(
                             icon: Icons.wb_sunny,
-                            color: AppColors.breakfast,
-                            label: '${provider.filteredBreakfastCount} Breakfast',
+                            color: AppColors.lunch,
+                            label: '${provider.filteredLunchCount} Lunch',
                           ),
                           const SizedBox(width: 8),
                           _MiniChip(
@@ -511,7 +511,7 @@ class _LedgerCard extends StatelessWidget {
       case LedgerItemType.meal:
         return AppColors.dinner;
       case LedgerItemType.additionalItem:
-        return AppColors.breakfast;
+        return AppColors.lunch;
       case LedgerItemType.adjustment:
         return AppColors.warning;
       case LedgerItemType.payment:

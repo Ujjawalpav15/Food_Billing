@@ -346,8 +346,8 @@ class MonthlyStatementScreen extends StatelessWidget {
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 1.1)),
                   const SizedBox(height: 12),
                   _ItemRow(
-                    label: 'Breakfast (${currentBill.breakfastCount} meals)',
-                    amount: MoneyUtils.formatNprFromPaisa(currentBill.breakfastTotalPaisa),
+                    label: 'Lunch (${currentBill.lunchCount} meals)',
+                    amount: MoneyUtils.formatNprFromPaisa(currentBill.lunchTotalPaisa),
                   ),
                   const SizedBox(height: 6),
                   _ItemRow(
@@ -357,7 +357,7 @@ class MonthlyStatementScreen extends StatelessWidget {
                   const Divider(height: 16),
                   _ItemRow(
                     label: 'Total Meals Subtotal',
-                    amount: MoneyUtils.formatNprFromPaisa(currentBill.breakfastTotalPaisa + currentBill.dinnerTotalPaisa),
+                    amount: MoneyUtils.formatNprFromPaisa(currentBill.lunchTotalPaisa + currentBill.dinnerTotalPaisa),
                     isBold: true,
                   ),
                 ],

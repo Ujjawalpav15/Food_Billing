@@ -71,15 +71,15 @@ void main() {
     test('Ledger computes running balance chronologically across meals, extras, adjustments, and payments', () {
       final now = DateTime.now();
 
-      // Day 1: Breakfast (Rs. 85) + Dinner (Rs. 85) = Rs. 170
+      // Day 1: Lunch (Rs. 85) + Dinner (Rs. 85) = Rs. 170
       mealRepo.add(
         MealEntry(
           id: 'm1',
           customerId: 'cust1',
           date: DateTime(2026, 11, 1),
-          hadBreakfast: true,
+          hadLunch: true,
           hadDinner: true,
-          breakfastPricePaisa: 8500,
+          lunchPricePaisa: 8500,
           dinnerPricePaisa: 8500,
           createdAt: now,
           updatedAt: now,
@@ -169,9 +169,9 @@ void main() {
           id: 'm1',
           customerId: 'cust1',
           date: DateTime(2026, 11, 15),
-          hadBreakfast: true,
+          hadLunch: true,
           hadDinner: false,
-          breakfastPricePaisa: 8500,
+          lunchPricePaisa: 8500,
           dinnerPricePaisa: 8500,
           createdAt: now,
           updatedAt: now,
@@ -184,9 +184,9 @@ void main() {
           id: 'm2',
           customerId: 'cust1',
           date: DateTime(2026, 10, 20),
-          hadBreakfast: false,
+          hadLunch: false,
           hadDinner: true,
-          breakfastPricePaisa: 8500,
+          lunchPricePaisa: 8500,
           dinnerPricePaisa: 8500,
           createdAt: now,
           updatedAt: now,

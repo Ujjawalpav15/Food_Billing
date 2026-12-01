@@ -30,7 +30,7 @@ class ShopProfile extends HiveObject {
   String currencySymbol; // default: Rs.
 
   @HiveField(8)
-  int defaultBreakfastPricePaisa;
+  int defaultLunchPricePaisa;
 
   @HiveField(9)
   int defaultDinnerPricePaisa;
@@ -41,6 +41,21 @@ class ShopProfile extends HiveObject {
   @HiveField(11)
   DateTime updatedAt;
 
+  @HiveField(12)
+  int lunchAutoBillHour;
+
+  @HiveField(13)
+  int lunchAutoBillMinute;
+
+  @HiveField(14)
+  int dinnerAutoBillHour;
+
+  @HiveField(15)
+  int dinnerAutoBillMinute;
+
+  @HiveField(16)
+  DateTime? autoBillingStartDate;
+
   ShopProfile({
     required this.id,
     required this.ownerName,
@@ -50,9 +65,14 @@ class ShopProfile extends HiveObject {
     this.logoPath,
     this.currencyCode = AppConstants.currencyCode,
     this.currencySymbol = AppConstants.currencySymbol,
-    this.defaultBreakfastPricePaisa = AppConstants.defaultBreakfastPricePaisa,
+    this.defaultLunchPricePaisa = AppConstants.defaultLunchPricePaisa,
     this.defaultDinnerPricePaisa = AppConstants.defaultDinnerPricePaisa,
     required this.createdAt,
     required this.updatedAt,
+    this.lunchAutoBillHour = AppConstants.defaultLunchAutoBillHour,
+    this.lunchAutoBillMinute = AppConstants.defaultLunchAutoBillMinute,
+    this.dinnerAutoBillHour = AppConstants.defaultDinnerAutoBillHour,
+    this.dinnerAutoBillMinute = AppConstants.defaultDinnerAutoBillMinute,
+    this.autoBillingStartDate,
   });
 }

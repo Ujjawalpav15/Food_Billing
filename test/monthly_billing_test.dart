@@ -212,25 +212,25 @@ void main() {
           id: 'm_oct',
           customerId: 'c1',
           date: DateTime(2026, 10, 15),
-          hadBreakfast: true,
+          hadLunch: true,
           hadDinner: true,
-          breakfastPricePaisa: 8500,
+          lunchPricePaisa: 8500,
           dinnerPricePaisa: 8500,
           createdAt: now,
           updatedAt: now,
         ),
       );
 
-      // November: 20 Breakfasts @ Rs. 85 = Rs. 1700
+      // November: 20 Lunches @ Rs. 85 = Rs. 1700
       for (int day = 1; day <= 20; day++) {
         mealRepo.add(
           MealEntry(
             id: 'm_nov_$day',
             customerId: 'c1',
             date: DateTime(2026, 11, day),
-            hadBreakfast: true,
+            hadLunch: true,
             hadDinner: false,
-            breakfastPricePaisa: 8500,
+            lunchPricePaisa: 8500,
             dinnerPricePaisa: 8500,
             createdAt: now,
             updatedAt: now,
@@ -281,9 +281,9 @@ void main() {
       expect(provider.allSummaries.length, 1);
       final bill = provider.allSummaries.first.bill;
 
-      expect(bill.breakfastCount, 20);
+      expect(bill.lunchCount, 20);
       expect(bill.dinnerCount, 0);
-      expect(bill.breakfastTotalPaisa, 170000); // Rs. 1700
+      expect(bill.lunchTotalPaisa, 170000); // Rs. 1700
       expect(bill.additionalItemsTotalPaisa, 10000); // Rs. 100
       expect(bill.totalChargesPaisa, 180000); // Rs. 1800
       expect(bill.previousBalancePaisa, 17000); // Rs. 170 brought forward from Oct

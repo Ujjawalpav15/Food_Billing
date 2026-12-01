@@ -8,6 +8,7 @@ import 'package:food_billing/data/models/adjustment.dart';
 import 'package:food_billing/data/models/audit_entry.dart';
 import 'package:food_billing/data/models/customer.dart';
 import 'package:food_billing/data/models/meal_entry.dart';
+import 'package:food_billing/data/models/meal_leave.dart';
 import 'package:food_billing/data/models/menu_item.dart';
 import 'package:food_billing/data/models/monthly_bill.dart';
 import 'package:food_billing/data/models/payment.dart';
@@ -22,6 +23,7 @@ extension HiveRegistrar on HiveInterface {
     registerAdapter(BillStatusAdapter());
     registerAdapter(CustomerAdapter());
     registerAdapter(MealEntryAdapter());
+    registerAdapter(MealLeaveAdapter());
     registerAdapter(MenuCategoryAdapter());
     registerAdapter(MenuItemAdapter());
     registerAdapter(MonthlyBillAdapter());
@@ -40,6 +42,7 @@ extension IsolatedHiveRegistrar on IsolatedHiveInterface {
     registerAdapter(BillStatusAdapter());
     registerAdapter(CustomerAdapter());
     registerAdapter(MealEntryAdapter());
+    registerAdapter(MealLeaveAdapter());
     registerAdapter(MenuCategoryAdapter());
     registerAdapter(MenuItemAdapter());
     registerAdapter(MonthlyBillAdapter());

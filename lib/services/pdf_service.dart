@@ -215,9 +215,9 @@ class PdfService {
             },
             data: [
               [
-                'Breakfast Meals',
-                '${bill.breakfastCount} meals',
-                MoneyUtils.formatNprFromPaisa(bill.breakfastTotalPaisa),
+                'Lunch Meals',
+                '${bill.lunchCount} meals',
+                MoneyUtils.formatNprFromPaisa(bill.lunchTotalPaisa),
               ],
               [
                 'Dinner Meals',

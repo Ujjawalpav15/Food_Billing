@@ -71,7 +71,7 @@ class _MenuScreenState extends State<MenuScreen>
       case MenuCategory.meal:
         return AppColors.dinner;
       case MenuCategory.extra:
-        return AppColors.breakfast;
+        return AppColors.lunch;
       case MenuCategory.dairy:
         return AppColors.accent;
       case MenuCategory.beverage:

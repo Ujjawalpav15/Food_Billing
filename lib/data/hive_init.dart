@@ -1,4 +1,3 @@
-import 'package:hive_ce/hive.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'models/models.dart';
 import '../core/constants/app_constants.dart';
@@ -17,6 +16,7 @@ Future<void> initHive() async {
   Hive.registerAdapter(MenuItemAdapter());
   Hive.registerAdapter(MenuCategoryAdapter());
   Hive.registerAdapter(MealEntryAdapter());
+  Hive.registerAdapter(MealLeaveAdapter());
   Hive.registerAdapter(AdditionalItemEntryAdapter());
   Hive.registerAdapter(PaymentAdapter());
   Hive.registerAdapter(PaymentMethodAdapter());
@@ -31,6 +31,7 @@ Future<void> initHive() async {
   await Hive.openBox<Customer>(AppConstants.customerBox);
   await Hive.openBox<MenuItem>(AppConstants.menuItemBox);
   await Hive.openBox<MealEntry>(AppConstants.mealEntryBox);
+  await Hive.openBox<MealLeave>(AppConstants.mealLeaveBox);
   await Hive.openBox<AdditionalItemEntry>(AppConstants.additionalItemEntryBox);
   await Hive.openBox<Payment>(AppConstants.paymentBox);
   await Hive.openBox<Adjustment>(AppConstants.adjustmentBox);

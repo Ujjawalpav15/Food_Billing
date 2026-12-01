@@ -24,13 +24,16 @@ class CustomerAdapter extends TypeAdapter<Customer> {
       createdAt: fields[4] as DateTime,
       updatedAt: fields[5] as DateTime,
       notes: fields[6] as String?,
+      autoLunch: fields[7] == null ? true : fields[7] as bool,
+      autoDinner: fields[8] == null ? true : fields[8] as bool,
+      autoBillingStartDate: fields[9] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, Customer obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(10)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -44,7 +47,13 @@ class CustomerAdapter extends TypeAdapter<Customer> {
       ..writeByte(5)
       ..write(obj.updatedAt)
       ..writeByte(6)
-      ..write(obj.notes);
+      ..write(obj.notes)
+      ..writeByte(7)
+      ..write(obj.autoLunch)
+      ..writeByte(8)
+      ..write(obj.autoDinner)
+      ..writeByte(9)
+      ..write(obj.autoBillingStartDate);
   }
 
   @override

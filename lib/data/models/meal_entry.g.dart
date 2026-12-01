@@ -20,20 +20,22 @@ class MealEntryAdapter extends TypeAdapter<MealEntry> {
       id: fields[0] as String,
       customerId: fields[1] as String,
       date: fields[2] as DateTime,
-      hadBreakfast: fields[3] as bool,
+      hadLunch: fields[3] as bool,
       hadDinner: fields[4] as bool,
-      breakfastPricePaisa: (fields[5] as num).toInt(),
+      lunchPricePaisa: (fields[5] as num).toInt(),
       dinnerPricePaisa: (fields[6] as num).toInt(),
       notes: fields[7] as String?,
       createdAt: fields[8] as DateTime,
       updatedAt: fields[9] as DateTime,
+      lunchCancelled: fields[10] == null ? false : fields[10] as bool,
+      dinnerCancelled: fields[11] == null ? false : fields[11] as bool,
     );
   }
 
   @override
   void write(BinaryWriter writer, MealEntry obj) {
     writer
-      ..writeByte(10)
+      ..writeByte(12)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -41,11 +43,11 @@ class MealEntryAdapter extends TypeAdapter<MealEntry> {
       ..writeByte(2)
       ..write(obj.date)
       ..writeByte(3)
-      ..write(obj.hadBreakfast)
+      ..write(obj.hadLunch)
       ..writeByte(4)
       ..write(obj.hadDinner)
       ..writeByte(5)
-      ..write(obj.breakfastPricePaisa)
+      ..write(obj.lunchPricePaisa)
       ..writeByte(6)
       ..write(obj.dinnerPricePaisa)
       ..writeByte(7)
@@ -53,7 +55,11 @@ class MealEntryAdapter extends TypeAdapter<MealEntry> {
       ..writeByte(8)
       ..write(obj.createdAt)
       ..writeByte(9)
-      ..write(obj.updatedAt);
+      ..write(obj.updatedAt)
+      ..writeByte(10)
+      ..write(obj.lunchCancelled)
+      ..writeByte(11)
+      ..write(obj.dinnerCancelled);
   }
 
   @override

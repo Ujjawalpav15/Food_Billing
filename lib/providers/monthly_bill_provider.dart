@@ -9,6 +9,7 @@ import '../data/repositories/monthly_bill_repository.dart';
 import '../data/repositories/payment_repository.dart';
 import '../data/repositories/shop_profile_repository.dart';
 import '../domain/billing_engine.dart';
+import '../domain/meal_auto_sync_service.dart';
 
 class CustomerBillSummary {
   final Customer customer;
@@ -30,6 +31,7 @@ class MonthlyBillProvider extends ChangeNotifier {
   final PaymentRepository _paymentRepo;
   final CustomerRepository _customerRepo;
   final ShopProfileRepository _shopRepo;
+  final MealAutoSyncService? _syncService;
   static const _uuid = Uuid();
 
   late int _selectedYear;
@@ -51,6 +53,7 @@ class MonthlyBillProvider extends ChangeNotifier {
     required PaymentRepository paymentRepo,
     required CustomerRepository customerRepo,
     required ShopProfileRepository shopRepo,
+    MealAutoSyncService? syncService,
     int? initialYear,
     int? initialMonth,
   })  : _billRepo = billRepo,
@@ -59,7 +62,8 @@ class MonthlyBillProvider extends ChangeNotifier {
         _adjustmentRepo = adjustmentRepo,
         _paymentRepo = paymentRepo,
         _customerRepo = customerRepo,
-        _shopRepo = shopRepo {
+        _shopRepo = shopRepo,
+        _syncService = syncService {
     final now = DateTime.now();
     _selectedYear = initialYear ?? now.year;
     _selectedMonth = initialMonth ?? now.month;
@@ -206,8 +210,8 @@ class MonthlyBillProvider extends ChangeNotifier {
     final now = DateTime.now();
 
     if (existing != null) {
-      existing.breakfastCount = result.breakfastCount;
-      existing.breakfastTotalPaisa = result.breakfastTotalPaisa;
+      existing.lunchCount = result.lunchCount;
+      existing.lunchTotalPaisa = result.lunchTotalPaisa;
       existing.dinnerCount = result.dinnerCount;
       existing.dinnerTotalPaisa = result.dinnerTotalPaisa;
       existing.additionalItemsTotalPaisa = result.additionalItemsTotalPaisa;
@@ -223,8 +227,8 @@ class MonthlyBillProvider extends ChangeNotifier {
       customerId: customerId,
       billingYear: year,
       billingMonth: month,
-      breakfastCount: result.breakfastCount,
-      breakfastTotalPaisa: result.breakfastTotalPaisa,
+      lunchCount: result.lunchCount,
+      lunchTotalPaisa: result.lunchTotalPaisa,
       dinnerCount: result.dinnerCount,
       dinnerTotalPaisa: result.dinnerTotalPaisa,
       additionalItemsTotalPaisa: result.additionalItemsTotalPaisa,
@@ -235,6 +239,11 @@ class MonthlyBillProvider extends ChangeNotifier {
       createdAt: now,
       updatedAt: now,
     );
+  }
+
+  Future<void> syncAndLoadBills() async {
+    await _syncService?.syncMeals();
+    loadBills();
   }
 
   void loadBills() {
@@ -250,7 +259,7 @@ class MonthlyBillProvider extends ChangeNotifier {
 
       for (final customer in customers) {
         final bill = computeBillForCustomer(customer.id, _selectedYear, _selectedMonth);
-        final hasActivity = bill.breakfastCount > 0 ||
+        final hasActivity = bill.lunchCount > 0 ||
             bill.dinnerCount > 0 ||
             bill.additionalItemsTotalPaisa > 0 ||
             bill.previousBalancePaisa != 0 ||

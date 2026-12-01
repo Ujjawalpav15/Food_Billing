@@ -21,8 +21,8 @@ class MonthlyBillAdapter extends TypeAdapter<MonthlyBill> {
       customerId: fields[1] as String,
       billingYear: (fields[2] as num).toInt(),
       billingMonth: (fields[3] as num).toInt(),
-      breakfastCount: (fields[4] as num).toInt(),
-      breakfastTotalPaisa: (fields[5] as num).toInt(),
+      lunchCount: (fields[4] as num).toInt(),
+      lunchTotalPaisa: (fields[5] as num).toInt(),
       dinnerCount: (fields[6] as num).toInt(),
       dinnerTotalPaisa: (fields[7] as num).toInt(),
       additionalItemsTotalPaisa: (fields[8] as num).toInt(),
@@ -50,9 +50,9 @@ class MonthlyBillAdapter extends TypeAdapter<MonthlyBill> {
       ..writeByte(3)
       ..write(obj.billingMonth)
       ..writeByte(4)
-      ..write(obj.breakfastCount)
+      ..write(obj.lunchCount)
       ..writeByte(5)
-      ..write(obj.breakfastTotalPaisa)
+      ..write(obj.lunchTotalPaisa)
       ..writeByte(6)
       ..write(obj.dinnerCount)
       ..writeByte(7)

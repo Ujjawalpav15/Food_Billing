@@ -3,10 +3,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/meal_auto_sync_service.dart';
+import '../../providers/daily_entry_provider.dart';
+import '../../providers/monthly_bill_provider.dart';
+import '../../providers/payment_provider.dart';
 import '../../providers/shop_profile_provider.dart';
 
 /// Full-page form to edit all shop profile fields including logo.
@@ -24,9 +29,11 @@ class _EditShopProfileScreenState extends State<EditShopProfileScreen> {
   late final TextEditingController _ownerNameCtrl;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _addressCtrl;
-  late final TextEditingController _breakfastCtrl;
+  late final TextEditingController _lunchCtrl;
   late final TextEditingController _dinnerCtrl;
 
+  late TimeOfDay _lunchAutoTime;
+  late TimeOfDay _dinnerAutoTime;
   String? _logoPath;
   bool _isSaving = false;
 
@@ -44,9 +51,9 @@ class _EditShopProfileScreenState extends State<EditShopProfileScreen> {
         TextEditingController(text: profile?.phoneNumber ?? '');
     _addressCtrl =
         TextEditingController(text: profile?.address ?? '');
-    _breakfastCtrl = TextEditingController(
+    _lunchCtrl = TextEditingController(
       text:
-          ((profile?.defaultBreakfastPricePaisa ?? AppConstants.defaultBreakfastPricePaisa) ~/
+          ((profile?.defaultLunchPricePaisa ?? AppConstants.defaultLunchPricePaisa) ~/
                   100)
               .toString(),
     );
@@ -55,6 +62,14 @@ class _EditShopProfileScreenState extends State<EditShopProfileScreen> {
           ((profile?.defaultDinnerPricePaisa ?? AppConstants.defaultDinnerPricePaisa) ~/
                   100)
               .toString(),
+    );
+    _lunchAutoTime = TimeOfDay(
+      hour: profile?.lunchAutoBillHour ?? AppConstants.defaultLunchAutoBillHour,
+      minute: profile?.lunchAutoBillMinute ?? AppConstants.defaultLunchAutoBillMinute,
+    );
+    _dinnerAutoTime = TimeOfDay(
+      hour: profile?.dinnerAutoBillHour ?? AppConstants.defaultDinnerAutoBillHour,
+      minute: profile?.dinnerAutoBillMinute ?? AppConstants.defaultDinnerAutoBillMinute,
     );
     _logoPath = profile?.logoPath;
   }
@@ -65,7 +80,7 @@ class _EditShopProfileScreenState extends State<EditShopProfileScreen> {
     _ownerNameCtrl.dispose();
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
-    _breakfastCtrl.dispose();
+    _lunchCtrl.dispose();
     _dinnerCtrl.dispose();
     super.dispose();
   }
@@ -127,15 +142,48 @@ class _EditShopProfileScreenState extends State<EditShopProfileScreen> {
     );
   }
 
+  T? _tryRead<T>() {
+    try {
+      return Provider.of<T>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _pickTime({required bool isLunch}) async {
+    final initial = isLunch ? _lunchAutoTime : _dinnerAutoTime;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initial,
+      helpText: isLunch
+          ? 'Select Lunch Auto-Bill Time'
+          : 'Select Dinner Auto-Bill Time',
+    );
+    if (picked != null) {
+      setState(() {
+        if (isLunch) {
+          _lunchAutoTime = picked;
+        } else {
+          _dinnerAutoTime = picked;
+        }
+      });
+    }
+  }
+
+  String _formatTime(TimeOfDay t) {
+    final dt = DateTime(2026, 1, 1, t.hour, t.minute);
+    return DateFormat('h:mm a').format(dt);
+  }
+
   // ── Save ─────────────────────────────────────────────────────────────────
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final bpNpr = int.tryParse(_breakfastCtrl.text.trim()) ?? 0;
+    final lpNpr = int.tryParse(_lunchCtrl.text.trim()) ?? 0;
     final dpNpr = int.tryParse(_dinnerCtrl.text.trim()) ?? 0;
 
-    if (bpNpr <= 0 || dpNpr <= 0) {
+    if (lpNpr <= 0 || dpNpr <= 0) {
       _showSnack('Please enter valid prices greater than 0.');
       return;
     }
@@ -148,10 +196,21 @@ class _EditShopProfileScreenState extends State<EditShopProfileScreen> {
       ownerName: _ownerNameCtrl.text,
       phoneNumber: _phoneCtrl.text,
       address: _addressCtrl.text,
-      breakfastPricePaisa: bpNpr * 100,
+      lunchPricePaisa: lpNpr * 100,
       dinnerPricePaisa: dpNpr * 100,
+      lunchAutoBillHour: _lunchAutoTime.hour,
+      lunchAutoBillMinute: _lunchAutoTime.minute,
+      dinnerAutoBillHour: _dinnerAutoTime.hour,
+      dinnerAutoBillMinute: _dinnerAutoTime.minute,
       logoPath: _logoPath,
     );
+
+    if (success) {
+      await _tryRead<MealAutoSyncService>()?.syncMeals();
+      await _tryRead<DailyEntryProvider>()?.reload();
+      _tryRead<MonthlyBillProvider>()?.loadBills();
+      _tryRead<PaymentProvider>()?.loadPayments();
+    }
 
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -258,10 +317,10 @@ class _EditShopProfileScreenState extends State<EditShopProfileScreen> {
             ),
             const SizedBox(height: 12),
             _buildPriceField(
-              controller: _breakfastCtrl,
-              label: 'Breakfast Price (Rs.)',
+              controller: _lunchCtrl,
+              label: 'Lunch Price (Rs.)',
               icon: Icons.wb_sunny_outlined,
-              iconColor: AppColors.breakfast,
+              iconColor: AppColors.lunch,
             ),
             const SizedBox(height: 14),
             _buildPriceField(
@@ -269,6 +328,66 @@ class _EditShopProfileScreenState extends State<EditShopProfileScreen> {
               label: 'Dinner Price (Rs.)',
               icon: Icons.nights_stay_outlined,
               iconColor: AppColors.dinner,
+            ),
+
+            const SizedBox(height: 28),
+
+            // ── Auto-Bill Schedule ──────────────────────────────────────
+            _SectionLabel(label: 'Auto-Bill Meal Schedule'),
+            const SizedBox(height: 6),
+            _buildInfoBanner(
+              'Regular customers are automatically billed each day after these times, unless cancelled or on leave.',
+            ),
+            const SizedBox(height: 12),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.wb_sunny_outlined,
+                        color: AppColors.lunch),
+                    title: const Text('Lunch Auto-Bill Time'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _formatTime(_lunchAutoTime),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.access_time, size: 18),
+                      ],
+                    ),
+                    onTap: () => _pickTime(isLunch: true),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.nights_stay_outlined,
+                        color: AppColors.dinner),
+                    title: const Text('Dinner Auto-Bill Time'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _formatTime(_dinnerAutoTime),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.access_time, size: 18),
+                      ],
+                    ),
+                    onTap: () => _pickTime(isLunch: false),
+                  ),
+                ],
+              ),
             ),
 
             const SizedBox(height: 32),

@@ -25,18 +25,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _addressCtrl = TextEditingController();
 
   // Prices in NPR (displayed), stored as Paisa
-  int _breakfastPricePaisa = AppConstants.defaultBreakfastPricePaisa;
+  int _lunchPricePaisa = AppConstants.defaultLunchPricePaisa;
   int _dinnerPricePaisa = AppConstants.defaultDinnerPricePaisa;
 
-  final _breakfastPriceCtrl = TextEditingController();
+  final _lunchPriceCtrl = TextEditingController();
   final _dinnerPriceCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     // Show default prices in NPR (paisa ÷ 100)
-    _breakfastPriceCtrl.text =
-        (AppConstants.defaultBreakfastPricePaisa ~/ 100).toString();
+    _lunchPriceCtrl.text =
+        (AppConstants.defaultLunchPricePaisa ~/ 100).toString();
     _dinnerPriceCtrl.text =
         (AppConstants.defaultDinnerPricePaisa ~/ 100).toString();
   }
@@ -48,7 +48,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _ownerNameCtrl.dispose();
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
-    _breakfastPriceCtrl.dispose();
+    _lunchPriceCtrl.dispose();
     _dinnerPriceCtrl.dispose();
     super.dispose();
   }
@@ -79,17 +79,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _submit() async {
     // Parse prices
-    final bpNpr = int.tryParse(_breakfastPriceCtrl.text.trim()) ?? 0;
+    final lpNpr = int.tryParse(_lunchPriceCtrl.text.trim()) ?? 0;
     final dpNpr = int.tryParse(_dinnerPriceCtrl.text.trim()) ?? 0;
 
-    if (bpNpr <= 0 || dpNpr <= 0) {
+    if (lpNpr <= 0 || dpNpr <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter valid prices.')),
       );
       return;
     }
 
-    _breakfastPricePaisa = bpNpr * 100;
+    _lunchPricePaisa = lpNpr * 100;
     _dinnerPricePaisa = dpNpr * 100;
 
     final provider = context.read<ShopProfileProvider>();
@@ -98,7 +98,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ownerName: _ownerNameCtrl.text,
       phoneNumber: _phoneCtrl.text,
       address: _addressCtrl.text,
-      breakfastPricePaisa: _breakfastPricePaisa,
+      lunchPricePaisa: _lunchPricePaisa,
       dinnerPricePaisa: _dinnerPricePaisa,
     );
 
@@ -275,9 +275,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 28),
           _PriceCard(
             icon: Icons.wb_sunny_outlined,
-            iconColor: AppColors.breakfast,
-            label: 'Breakfast Price (Rs.)',
-            controller: _breakfastPriceCtrl,
+            iconColor: AppColors.lunch,
+            label: 'Lunch Price (Rs.)',
+            controller: _lunchPriceCtrl,
           ),
           const SizedBox(height: 16),
           _PriceCard(
@@ -320,8 +320,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // ── Page 3: Review & Confirm ───────────────────────────────────────────
 
   Widget _buildPage3() {
-    final bpNpr =
-        int.tryParse(_breakfastPriceCtrl.text.trim()) ?? 0;
+    final lpNpr =
+        int.tryParse(_lunchPriceCtrl.text.trim()) ?? 0;
     final dpNpr =
         int.tryParse(_dinnerPriceCtrl.text.trim()) ?? 0;
 
@@ -377,9 +377,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const Divider(height: 20),
                   _ReviewRow(
                       icon: Icons.wb_sunny_outlined,
-                      iconColor: AppColors.breakfast,
-                      label: 'Breakfast',
-                      value: MoneyUtils.formatNprFromPaisa(bpNpr * 100)),
+                      iconColor: AppColors.lunch,
+                      label: 'Lunch',
+                      value: MoneyUtils.formatNprFromPaisa(lpNpr * 100)),
                   const Divider(height: 20),
                   _ReviewRow(
                       icon: Icons.nights_stay_outlined,

@@ -43,8 +43,12 @@ class ShopProfileProvider extends ChangeNotifier {
     required String ownerName,
     required String phoneNumber,
     required String address,
-    int breakfastPricePaisa = AppConstants.defaultBreakfastPricePaisa,
+    int lunchPricePaisa = AppConstants.defaultLunchPricePaisa,
     int dinnerPricePaisa = AppConstants.defaultDinnerPricePaisa,
+    int lunchAutoBillHour = AppConstants.defaultLunchAutoBillHour,
+    int lunchAutoBillMinute = AppConstants.defaultLunchAutoBillMinute,
+    int dinnerAutoBillHour = AppConstants.defaultDinnerAutoBillHour,
+    int dinnerAutoBillMinute = AppConstants.defaultDinnerAutoBillMinute,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -52,14 +56,20 @@ class ShopProfileProvider extends ChangeNotifier {
 
     try {
       final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
       final profile = ShopProfile(
         id: _uuid.v4(),
         shopName: shopName.trim(),
         ownerName: ownerName.trim(),
         phoneNumber: phoneNumber.trim(),
         address: address.trim(),
-        defaultBreakfastPricePaisa: breakfastPricePaisa,
+        defaultLunchPricePaisa: lunchPricePaisa,
         defaultDinnerPricePaisa: dinnerPricePaisa,
+        lunchAutoBillHour: lunchAutoBillHour,
+        lunchAutoBillMinute: lunchAutoBillMinute,
+        dinnerAutoBillHour: dinnerAutoBillHour,
+        dinnerAutoBillMinute: dinnerAutoBillMinute,
+        autoBillingStartDate: today,
         createdAt: now,
         updatedAt: now,
       );
@@ -82,8 +92,12 @@ class ShopProfileProvider extends ChangeNotifier {
     required String ownerName,
     required String phoneNumber,
     required String address,
-    int? breakfastPricePaisa,
+    int? lunchPricePaisa,
     int? dinnerPricePaisa,
+    int? lunchAutoBillHour,
+    int? lunchAutoBillMinute,
+    int? dinnerAutoBillHour,
+    int? dinnerAutoBillMinute,
     String? logoPath,
   }) async {
     final current = _shopProfile;
@@ -101,10 +115,16 @@ class ShopProfileProvider extends ChangeNotifier {
         phoneNumber: phoneNumber.trim(),
         address: address.trim(),
         logoPath: logoPath ?? current.logoPath,
-        defaultBreakfastPricePaisa:
-            breakfastPricePaisa ?? current.defaultBreakfastPricePaisa,
+        defaultLunchPricePaisa:
+            lunchPricePaisa ?? current.defaultLunchPricePaisa,
         defaultDinnerPricePaisa:
             dinnerPricePaisa ?? current.defaultDinnerPricePaisa,
+        lunchAutoBillHour: lunchAutoBillHour ?? current.lunchAutoBillHour,
+        lunchAutoBillMinute: lunchAutoBillMinute ?? current.lunchAutoBillMinute,
+        dinnerAutoBillHour: dinnerAutoBillHour ?? current.dinnerAutoBillHour,
+        dinnerAutoBillMinute:
+            dinnerAutoBillMinute ?? current.dinnerAutoBillMinute,
+        autoBillingStartDate: current.autoBillingStartDate,
         createdAt: current.createdAt,
         updatedAt: DateTime.now(),
       );

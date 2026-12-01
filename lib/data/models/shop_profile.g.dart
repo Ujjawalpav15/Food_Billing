@@ -27,21 +27,34 @@ class ShopProfileAdapter extends TypeAdapter<ShopProfile> {
           fields[6] == null ? AppConstants.currencyCode : fields[6] as String,
       currencySymbol:
           fields[7] == null ? AppConstants.currencySymbol : fields[7] as String,
-      defaultBreakfastPricePaisa: fields[8] == null
-          ? AppConstants.defaultBreakfastPricePaisa
+      defaultLunchPricePaisa: fields[8] == null
+          ? AppConstants.defaultLunchPricePaisa
           : (fields[8] as num).toInt(),
       defaultDinnerPricePaisa: fields[9] == null
           ? AppConstants.defaultDinnerPricePaisa
           : (fields[9] as num).toInt(),
       createdAt: fields[10] as DateTime,
       updatedAt: fields[11] as DateTime,
+      lunchAutoBillHour: fields[12] == null
+          ? AppConstants.defaultLunchAutoBillHour
+          : (fields[12] as num).toInt(),
+      lunchAutoBillMinute: fields[13] == null
+          ? AppConstants.defaultLunchAutoBillMinute
+          : (fields[13] as num).toInt(),
+      dinnerAutoBillHour: fields[14] == null
+          ? AppConstants.defaultDinnerAutoBillHour
+          : (fields[14] as num).toInt(),
+      dinnerAutoBillMinute: fields[15] == null
+          ? AppConstants.defaultDinnerAutoBillMinute
+          : (fields[15] as num).toInt(),
+      autoBillingStartDate: fields[16] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ShopProfile obj) {
     writer
-      ..writeByte(12)
+      ..writeByte(17)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -59,13 +72,23 @@ class ShopProfileAdapter extends TypeAdapter<ShopProfile> {
       ..writeByte(7)
       ..write(obj.currencySymbol)
       ..writeByte(8)
-      ..write(obj.defaultBreakfastPricePaisa)
+      ..write(obj.defaultLunchPricePaisa)
       ..writeByte(9)
       ..write(obj.defaultDinnerPricePaisa)
       ..writeByte(10)
       ..write(obj.createdAt)
       ..writeByte(11)
-      ..write(obj.updatedAt);
+      ..write(obj.updatedAt)
+      ..writeByte(12)
+      ..write(obj.lunchAutoBillHour)
+      ..writeByte(13)
+      ..write(obj.lunchAutoBillMinute)
+      ..writeByte(14)
+      ..write(obj.dinnerAutoBillHour)
+      ..writeByte(15)
+      ..write(obj.dinnerAutoBillMinute)
+      ..writeByte(16)
+      ..write(obj.autoBillingStartDate);
   }
 
   @override

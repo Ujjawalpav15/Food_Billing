@@ -12,6 +12,7 @@ import '../data/models/adjustment.dart';
 import '../data/models/audit_entry.dart';
 import '../data/models/customer.dart';
 import '../data/models/meal_entry.dart';
+import '../data/models/meal_leave.dart';
 import '../data/models/menu_item.dart';
 import '../data/models/monthly_bill.dart';
 import '../data/models/payment.dart';
@@ -25,6 +26,7 @@ class BackupMetadata {
   final int customerCount;
   final int menuItemCount;
   final int mealEntryCount;
+  final int mealLeaveCount;
   final int additionalItemCount;
   final int paymentCount;
   final int adjustmentCount;
@@ -38,6 +40,7 @@ class BackupMetadata {
     required this.customerCount,
     required this.menuItemCount,
     required this.mealEntryCount,
+    this.mealLeaveCount = 0,
     required this.additionalItemCount,
     required this.paymentCount,
     required this.adjustmentCount,
@@ -50,6 +53,7 @@ class BackupMetadata {
       customerCount +
       menuItemCount +
       mealEntryCount +
+      mealLeaveCount +
       additionalItemCount +
       paymentCount +
       adjustmentCount +
@@ -97,6 +101,9 @@ class BackupService {
   Box<Customer> get _customerBox => Hive.box<Customer>(AppConstants.customerBox);
   Box<MenuItem> get _menuBox => Hive.box<MenuItem>(AppConstants.menuItemBox);
   Box<MealEntry> get _mealBox => Hive.box<MealEntry>(AppConstants.mealEntryBox);
+  Box<MealLeave>? get _mealLeaveBox => Hive.isBoxOpen(AppConstants.mealLeaveBox)
+      ? Hive.box<MealLeave>(AppConstants.mealLeaveBox)
+      : null;
   Box<AdditionalItemEntry> get _extraBox => Hive.box<AdditionalItemEntry>(AppConstants.additionalItemEntryBox);
   Box<Payment> get _paymentBox => Hive.box<Payment>(AppConstants.paymentBox);
   Box<Adjustment> get _adjustmentBox => Hive.box<Adjustment>(AppConstants.adjustmentBox);
@@ -113,6 +120,7 @@ class BackupService {
     final customers = _customerBox.values.toList();
     final menuItems = _menuBox.values.toList();
     final mealEntries = _mealBox.values.toList();
+    final mealLeaves = _mealLeaveBox?.values.toList() ?? <MealLeave>[];
     final additionalItems = _extraBox.values.toList();
     final payments = _paymentBox.values.toList();
     final adjustments = _adjustmentBox.values.toList();
@@ -124,6 +132,7 @@ class BackupService {
       'customers': customers.map(_customerToMap).toList(),
       'menuItems': menuItems.map(_menuItemToMap).toList(),
       'mealEntries': mealEntries.map(_mealEntryToMap).toList(),
+      'mealLeaves': mealLeaves.map(_mealLeaveToMap).toList(),
       'additionalItemEntries': additionalItems.map(_additionalItemToMap).toList(),
       'payments': payments.map(_paymentToMap).toList(),
       'adjustments': adjustments.map(_adjustmentToMap).toList(),
@@ -140,6 +149,7 @@ class BackupService {
         'customers': customers.length,
         'menuItems': menuItems.length,
         'mealEntries': mealEntries.length,
+        'mealLeaves': mealLeaves.length,
         'additionalItemEntries': additionalItems.length,
         'payments': payments.length,
         'adjustments': adjustments.length,
@@ -226,6 +236,7 @@ class BackupService {
     final customers = data['customers'] as List? ?? [];
     final menuItems = data['menuItems'] as List? ?? [];
     final mealEntries = data['mealEntries'] as List? ?? [];
+    final mealLeaves = data['mealLeaves'] as List? ?? [];
     final additionalItems = data['additionalItemEntries'] as List? ?? [];
     final payments = data['payments'] as List? ?? [];
     final adjustments = data['adjustments'] as List? ?? [];
@@ -240,6 +251,7 @@ class BackupService {
       customerCount: customers.length,
       menuItemCount: menuItems.length,
       mealEntryCount: mealEntries.length,
+      mealLeaveCount: mealLeaves.length,
       additionalItemCount: additionalItems.length,
       paymentCount: payments.length,
       adjustmentCount: adjustments.length,
@@ -290,6 +302,7 @@ class BackupService {
     await _customerBox.clear();
     await _menuBox.clear();
     await _mealBox.clear();
+    await _mealLeaveBox?.clear();
     await _extraBox.clear();
     await _paymentBox.clear();
     await _adjustmentBox.clear();
@@ -322,6 +335,16 @@ class BackupService {
     for (final map in mealList) {
       final entry = _mealEntryFromMap(map);
       await _mealBox.put(entry.id, entry);
+    }
+
+    // 5b. Restore Meal Leaves
+    final leaveBox = _mealLeaveBox;
+    if (leaveBox != null) {
+      final leaveList = (data['mealLeaves'] as List? ?? []).cast<Map<String, dynamic>>();
+      for (final map in leaveList) {
+        final leave = _mealLeaveFromMap(map);
+        await leaveBox.put(leave.id, leave);
+      }
     }
 
     // 6. Restore Additional Item Entries
@@ -384,8 +407,13 @@ class BackupService {
         'logoPath': s.logoPath,
         'currencyCode': s.currencyCode,
         'currencySymbol': s.currencySymbol,
-        'defaultBreakfastPricePaisa': s.defaultBreakfastPricePaisa,
+        'defaultLunchPricePaisa': s.defaultLunchPricePaisa,
         'defaultDinnerPricePaisa': s.defaultDinnerPricePaisa,
+        'lunchAutoBillHour': s.lunchAutoBillHour,
+        'lunchAutoBillMinute': s.lunchAutoBillMinute,
+        'dinnerAutoBillHour': s.dinnerAutoBillHour,
+        'dinnerAutoBillMinute': s.dinnerAutoBillMinute,
+        'autoBillingStartDate': s.autoBillingStartDate?.toIso8601String(),
         'createdAt': s.createdAt.toIso8601String(),
         'updatedAt': s.updatedAt.toIso8601String(),
       };
@@ -396,6 +424,9 @@ class BackupService {
         'phoneNumber': c.phoneNumber,
         'isActive': c.isActive,
         'notes': c.notes,
+        'autoLunch': c.autoLunch,
+        'autoDinner': c.autoDinner,
+        'autoBillingStartDate': c.autoBillingStartDate?.toIso8601String(),
         'createdAt': c.createdAt.toIso8601String(),
         'updatedAt': c.updatedAt.toIso8601String(),
       };
@@ -415,13 +446,27 @@ class BackupService {
         'id': m.id,
         'customerId': m.customerId,
         'date': m.date.toIso8601String(),
-        'hadBreakfast': m.hadBreakfast,
+        'hadLunch': m.hadLunch,
         'hadDinner': m.hadDinner,
-        'breakfastPricePaisa': m.breakfastPricePaisa,
+        'lunchPricePaisa': m.lunchPricePaisa,
         'dinnerPricePaisa': m.dinnerPricePaisa,
+        'lunchCancelled': m.lunchCancelled,
+        'dinnerCancelled': m.dinnerCancelled,
         'notes': m.notes,
         'createdAt': m.createdAt.toIso8601String(),
         'updatedAt': m.updatedAt.toIso8601String(),
+      };
+
+  Map<String, dynamic> _mealLeaveToMap(MealLeave l) => {
+        'id': l.id,
+        'customerId': l.customerId,
+        'startDate': l.startDate.toIso8601String(),
+        'endDate': l.endDate.toIso8601String(),
+        'cancelLunch': l.cancelLunch,
+        'cancelDinner': l.cancelDinner,
+        'reason': l.reason,
+        'createdAt': l.createdAt.toIso8601String(),
+        'updatedAt': l.updatedAt.toIso8601String(),
       };
 
   Map<String, dynamic> _additionalItemToMap(AdditionalItemEntry a) => {
@@ -466,8 +511,8 @@ class BackupService {
         'customerId': b.customerId,
         'billingYear': b.billingYear,
         'billingMonth': b.billingMonth,
-        'breakfastCount': b.breakfastCount,
-        'breakfastTotalPaisa': b.breakfastTotalPaisa,
+        'lunchCount': b.lunchCount,
+        'lunchTotalPaisa': b.lunchTotalPaisa,
         'dinnerCount': b.dinnerCount,
         'dinnerTotalPaisa': b.dinnerTotalPaisa,
         'additionalItemsTotalPaisa': b.additionalItemsTotalPaisa,
@@ -504,8 +549,17 @@ class BackupService {
         logoPath: m['logoPath'] as String?,
         currencyCode: m['currencyCode'] as String? ?? AppConstants.currencyCode,
         currencySymbol: m['currencySymbol'] as String? ?? AppConstants.currencySymbol,
-        defaultBreakfastPricePaisa: m['defaultBreakfastPricePaisa'] as int? ?? AppConstants.defaultBreakfastPricePaisa,
+        defaultLunchPricePaisa:
+            (m['defaultLunchPricePaisa'] ?? m['defaultBreakfastPricePaisa']) as int? ??
+                AppConstants.defaultLunchPricePaisa,
         defaultDinnerPricePaisa: m['defaultDinnerPricePaisa'] as int? ?? AppConstants.defaultDinnerPricePaisa,
+        lunchAutoBillHour: m['lunchAutoBillHour'] as int? ?? AppConstants.defaultLunchAutoBillHour,
+        lunchAutoBillMinute: m['lunchAutoBillMinute'] as int? ?? AppConstants.defaultLunchAutoBillMinute,
+        dinnerAutoBillHour: m['dinnerAutoBillHour'] as int? ?? AppConstants.defaultDinnerAutoBillHour,
+        dinnerAutoBillMinute: m['dinnerAutoBillMinute'] as int? ?? AppConstants.defaultDinnerAutoBillMinute,
+        autoBillingStartDate: m['autoBillingStartDate'] != null
+            ? DateTime.parse(m['autoBillingStartDate'] as String)
+            : null,
         createdAt: DateTime.parse(m['createdAt'] as String),
         updatedAt: DateTime.parse(m['updatedAt'] as String),
       );
@@ -516,6 +570,11 @@ class BackupService {
         phoneNumber: m['phoneNumber'] as String?,
         isActive: m['isActive'] as bool? ?? true,
         notes: m['notes'] as String?,
+        autoLunch: m['autoLunch'] as bool? ?? true,
+        autoDinner: m['autoDinner'] as bool? ?? true,
+        autoBillingStartDate: m['autoBillingStartDate'] != null
+            ? DateTime.parse(m['autoBillingStartDate'] as String)
+            : null,
         createdAt: DateTime.parse(m['createdAt'] as String),
         updatedAt: DateTime.parse(m['updatedAt'] as String),
       );
@@ -538,11 +597,25 @@ class BackupService {
         id: m['id'] as String,
         customerId: m['customerId'] as String,
         date: DateTime.parse(m['date'] as String),
-        hadBreakfast: m['hadBreakfast'] as bool? ?? false,
+        hadLunch: (m['hadLunch'] ?? m['hadBreakfast']) as bool? ?? false,
         hadDinner: m['hadDinner'] as bool? ?? false,
-        breakfastPricePaisa: m['breakfastPricePaisa'] as int,
+        lunchPricePaisa: (m['lunchPricePaisa'] ?? m['breakfastPricePaisa']) as int,
         dinnerPricePaisa: m['dinnerPricePaisa'] as int,
+        lunchCancelled: m['lunchCancelled'] as bool? ?? false,
+        dinnerCancelled: m['dinnerCancelled'] as bool? ?? false,
         notes: m['notes'] as String?,
+        createdAt: DateTime.parse(m['createdAt'] as String),
+        updatedAt: DateTime.parse(m['updatedAt'] as String),
+      );
+
+  MealLeave _mealLeaveFromMap(Map<String, dynamic> m) => MealLeave(
+        id: m['id'] as String,
+        customerId: m['customerId'] as String,
+        startDate: DateTime.parse(m['startDate'] as String),
+        endDate: DateTime.parse(m['endDate'] as String),
+        cancelLunch: m['cancelLunch'] as bool? ?? true,
+        cancelDinner: m['cancelDinner'] as bool? ?? true,
+        reason: m['reason'] as String?,
         createdAt: DateTime.parse(m['createdAt'] as String),
         updatedAt: DateTime.parse(m['updatedAt'] as String),
       );
@@ -592,8 +665,8 @@ class BackupService {
         customerId: m['customerId'] as String,
         billingYear: m['billingYear'] as int,
         billingMonth: m['billingMonth'] as int,
-        breakfastCount: m['breakfastCount'] as int,
-        breakfastTotalPaisa: m['breakfastTotalPaisa'] as int,
+        lunchCount: (m['lunchCount'] ?? m['breakfastCount']) as int,
+        lunchTotalPaisa: (m['lunchTotalPaisa'] ?? m['breakfastTotalPaisa']) as int,
         dinnerCount: m['dinnerCount'] as int,
         dinnerTotalPaisa: m['dinnerTotalPaisa'] as int,
         additionalItemsTotalPaisa: m['additionalItemsTotalPaisa'] as int,

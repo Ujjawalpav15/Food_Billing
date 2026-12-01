@@ -5,8 +5,14 @@ class AppConstants {
   AppConstants._();
 
   // Default prices in Paisa
-  static const int defaultBreakfastPricePaisa = 8500; // Rs. 85
+  static const int defaultLunchPricePaisa = 8500; // Rs. 85
   static const int defaultDinnerPricePaisa = 8500; // Rs. 85
+
+  // Default auto-bill cutoff times (24-hour clock)
+  static const int defaultLunchAutoBillHour = 14; // 2:00 PM
+  static const int defaultLunchAutoBillMinute = 0;
+  static const int defaultDinnerAutoBillHour = 21; // 9:00 PM
+  static const int defaultDinnerAutoBillMinute = 0;
 
   // Currency
   static const String currencySymbol = 'Rs.';
@@ -22,6 +28,7 @@ class AppConstants {
   static const String adjustmentBox = 'adjustments';
   static const String monthlyBillBox = 'monthly_bills';
   static const String auditEntryBox = 'audit_entries';
+  static const String mealLeaveBox = 'meal_leaves';
 
   // Hive type IDs
   static const int shopProfileTypeId = 0;
@@ -38,4 +45,5 @@ class AppConstants {
   static const int paymentMethodTypeId = 11;
   static const int billStatusTypeId = 12;
   static const int auditActionTypeId = 13;
+  static const int mealLeaveTypeId = 14;
 }

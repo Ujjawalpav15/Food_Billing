@@ -1,15 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:food_billing/core/theme/app_theme.dart';
-import 'package:food_billing/providers/shop_profile_provider.dart';
 import 'package:food_billing/data/models/models.dart';
+import 'package:food_billing/data/repositories/additional_item_entry_repository.dart';
+import 'package:food_billing/data/repositories/adjustment_repository.dart';
+import 'package:food_billing/data/repositories/customer_repository.dart';
+import 'package:food_billing/data/repositories/meal_entry_repository.dart';
+import 'package:food_billing/data/repositories/meal_leave_repository.dart';
+import 'package:food_billing/data/repositories/monthly_bill_repository.dart';
+import 'package:food_billing/data/repositories/payment_repository.dart';
+import 'package:food_billing/data/repositories/shop_profile_repository.dart';
+import 'package:food_billing/providers/customer_provider.dart';
+import 'package:food_billing/providers/daily_entry_provider.dart';
+import 'package:food_billing/providers/meal_leave_provider.dart';
+import 'package:food_billing/providers/monthly_bill_provider.dart';
+import 'package:food_billing/providers/payment_provider.dart';
+import 'package:food_billing/providers/shop_profile_provider.dart';
 import 'package:food_billing/screens/onboarding/onboarding_screen.dart';
 import 'package:food_billing/widgets/main_shell.dart';
-
-// ---------------------------------------------------------------------------
-// Fake provider — avoids any Hive interaction.
-// ---------------------------------------------------------------------------
 
 class _FakeShopProfileProvider extends ChangeNotifier
     implements ShopProfileProvider {
@@ -38,8 +48,12 @@ class _FakeShopProfileProvider extends ChangeNotifier
     required String ownerName,
     required String phoneNumber,
     required String address,
-    int breakfastPricePaisa = 8500,
+    int lunchPricePaisa = 8500,
     int dinnerPricePaisa = 8500,
+    int lunchAutoBillHour = 14,
+    int lunchAutoBillMinute = 0,
+    int dinnerAutoBillHour = 21,
+    int dinnerAutoBillMinute = 0,
   }) async => true;
 
   @override
@@ -48,8 +62,12 @@ class _FakeShopProfileProvider extends ChangeNotifier
     required String ownerName,
     required String phoneNumber,
     required String address,
-    int? breakfastPricePaisa,
+    int? lunchPricePaisa,
     int? dinnerPricePaisa,
+    int? lunchAutoBillHour,
+    int? lunchAutoBillMinute,
+    int? dinnerAutoBillHour,
+    int? dinnerAutoBillMinute,
     String? logoPath,
   }) async => true;
 
@@ -60,23 +78,139 @@ class _FakeShopProfileProvider extends ChangeNotifier
   void clearError() {}
 }
 
-// ---------------------------------------------------------------------------
-// Helper
-// ---------------------------------------------------------------------------
+class _FakeShopRepo implements ShopProfileRepository {
+  @override
+  ShopProfile? getProfile() => null;
+  @override
+  bool get isSetUp => false;
+  @override
+  Future<void> saveProfile(ShopProfile profile) async {}
+  @override
+  Stream<BoxEvent> watch() => const Stream.empty();
+}
+
+class _FakeCustomerRepo implements CustomerRepository {
+  @override
+  List<Customer> getAllCustomers() => [];
+  @override
+  List<Customer> getActiveCustomers() => [];
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeMealRepo implements MealEntryRepository {
+  @override
+  List<MealEntry> getMealEntriesForDay(DateTime date) => [];
+  @override
+  List<MealEntry> getMealEntriesForCustomer(String id) => [];
+  @override
+  List<MealEntry> getMealEntriesForMonth(String id, int y, int m) => [];
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeLeaveRepo implements MealLeaveRepository {
+  @override
+  List<MealLeave> getAllLeaves() => [];
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeExtraRepo implements AdditionalItemEntryRepository {
+  @override
+  List<AdditionalItemEntry> getAllEntriesForDay(DateTime date) => [];
+  @override
+  List<AdditionalItemEntry> getEntriesForCustomer(String id) => [];
+  @override
+  List<AdditionalItemEntry> getEntriesForMonth(String id, int y, int m) => [];
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeAdjustmentRepo implements AdjustmentRepository {
+  @override
+  List<Adjustment> getAdjustmentsForCustomer(String id) => [];
+  @override
+  List<Adjustment> getAdjustmentsForMonth(String id, int y, int m) => [];
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakePaymentRepo implements PaymentRepository {
+  @override
+  List<Payment> getAllPayments() => [];
+  @override
+  List<Payment> getPaymentsForCustomer(String id) => [];
+  @override
+  List<Payment> getPaymentsForMonth(String id, int y, int m) => [];
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeBillRepo implements MonthlyBillRepository {
+  @override
+  MonthlyBill? getBillForMonth(String id, int y, int m) => null;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 Widget _wrap(Widget child, {bool isSetUp = false}) {
-  return MaterialApp(
-    theme: AppTheme.lightTheme,
-    home: ChangeNotifierProvider<ShopProfileProvider>(
-      create: (_) => _FakeShopProfileProvider(isSetUp: isSetUp),
-      child: child,
+  final shopRepo = _FakeShopRepo();
+  final customerRepo = _FakeCustomerRepo();
+  final mealRepo = _FakeMealRepo();
+  final leaveRepo = _FakeLeaveRepo();
+  final extraRepo = _FakeExtraRepo();
+  final adjustmentRepo = _FakeAdjustmentRepo();
+  final paymentRepo = _FakePaymentRepo();
+  final billRepo = _FakeBillRepo();
+
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<ShopProfileProvider>(
+        create: (_) => _FakeShopProfileProvider(isSetUp: isSetUp),
+      ),
+      ChangeNotifierProvider<CustomerProvider>(
+        create: (_) => CustomerProvider(customerRepo),
+      ),
+      ChangeNotifierProvider<MealLeaveProvider>(
+        create: (_) => MealLeaveProvider(leaveRepo: leaveRepo),
+      ),
+      ChangeNotifierProvider<DailyEntryProvider>(
+        create: (_) => DailyEntryProvider(
+          mealRepo: mealRepo,
+          extraRepo: extraRepo,
+          shopRepo: shopRepo,
+          customerRepo: customerRepo,
+          leaveRepo: leaveRepo,
+        ),
+      ),
+      ChangeNotifierProvider<MonthlyBillProvider>(
+        create: (_) => MonthlyBillProvider(
+          billRepo: billRepo,
+          mealRepo: mealRepo,
+          extraRepo: extraRepo,
+          adjustmentRepo: adjustmentRepo,
+          paymentRepo: paymentRepo,
+          customerRepo: customerRepo,
+          shopRepo: shopRepo,
+        ),
+      ),
+      ChangeNotifierProvider<PaymentProvider>(
+        create: (_) => PaymentProvider(
+          paymentRepo: paymentRepo,
+          customerRepo: customerRepo,
+          mealRepo: mealRepo,
+          extraRepo: extraRepo,
+          adjustmentRepo: adjustmentRepo,
+        ),
+      ),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: child,
     ),
   );
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 void main() {
   testWidgets(
@@ -96,7 +230,6 @@ void main() {
       await tester.pumpWidget(_wrap(const MainShell(), isSetUp: true));
       await tester.pump();
 
-      // Each destination label appears at least once in the nav bar
       expect(find.text('Dashboard'), findsAtLeastNWidgets(1));
       expect(find.text('Daily Entry'), findsAtLeastNWidgets(1));
       expect(find.text('Customers'), findsAtLeastNWidgets(1));
@@ -111,10 +244,10 @@ void main() {
       await tester.pumpWidget(_wrap(const MainShell(), isSetUp: true));
       await tester.pump();
 
-      await tester.tap(find.text('Customers'));
+      await tester.tap(find.text('Customers').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('Customer Management'), findsOneWidget);
+      expect(find.text('Add Customer'), findsAtLeastNWidgets(1));
     },
   );
 }

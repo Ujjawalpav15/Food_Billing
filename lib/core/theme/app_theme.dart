@@ -26,7 +26,7 @@ class AppColors {
   static const Color shadow = Color(0x1A000000);
 
   // Meal-specific colors
-  static const Color breakfast = Color(0xFFFF8F00); // amber
+  static const Color lunch = Color(0xFFFF8F00); // amber
   static const Color dinner = Color(0xFF1565C0);    // blue
 
   // Status colors

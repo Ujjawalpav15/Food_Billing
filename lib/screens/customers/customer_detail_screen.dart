@@ -3,7 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/meal_auto_sync_service.dart';
 import '../../providers/customer_provider.dart';
+import '../../providers/daily_entry_provider.dart';
+import '../../providers/meal_leave_provider.dart';
+import '../../providers/monthly_bill_provider.dart';
+import '../../providers/payment_provider.dart';
+import '../daily_entry/schedule_leave_dialog.dart';
 import '../ledger/customer_ledger_screen.dart';
 import '../payments/record_payment_dialog.dart';
 import 'add_edit_customer_dialog.dart';
@@ -161,9 +167,30 @@ class CustomerDetailScreen extends StatelessWidget {
     );
   }
 
+  T? _tryRead<T>(BuildContext context) {
+    try {
+      return Provider.of<T>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _syncAndRefreshAll(BuildContext context) async {
+    await _tryRead<MealAutoSyncService>(context)?.syncMeals();
+    if (!context.mounted) return;
+    await _tryRead<DailyEntryProvider>(context)?.reload();
+    if (!context.mounted) return;
+    _tryRead<MonthlyBillProvider>(context)?.loadBills();
+    _tryRead<PaymentProvider>(context)?.loadPayments();
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CustomerProvider>();
+    MealLeaveProvider? leaveProvider;
+    try {
+      leaveProvider = context.watch<MealLeaveProvider>();
+    } catch (_) {}
     final customer = provider.getCustomer(customerId);
 
     if (customer == null) {
@@ -389,6 +416,176 @@ class CustomerDetailScreen extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // ── Regular Meal Plan Card ────────────────────────────────
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.autorenew,
+                          size: 20, color: AppColors.primary),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Regular Meal Plan (Auto-Billed)',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    secondary: const Icon(Icons.wb_sunny_outlined,
+                        color: AppColors.lunch),
+                    title: const Text('Regular Lunch'),
+                    subtitle: const Text('Auto-bill Lunch daily unless cancelled'),
+                    value: customer.autoLunch,
+                    onChanged: (val) async {
+                      await provider.updateMealPlan(
+                        id: customer.id,
+                        autoLunch: val,
+                        autoDinner: customer.autoDinner,
+                      );
+                      if (context.mounted) {
+                        await _syncAndRefreshAll(context);
+                      }
+                    },
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    secondary: const Icon(Icons.nights_stay_outlined,
+                        color: AppColors.dinner),
+                    title: const Text('Regular Dinner'),
+                    subtitle:
+                        const Text('Auto-bill Dinner daily unless cancelled'),
+                    value: customer.autoDinner,
+                    onChanged: (val) async {
+                      await provider.updateMealPlan(
+                        id: customer.id,
+                        autoLunch: customer.autoLunch,
+                        autoDinner: val,
+                      );
+                      if (context.mounted) {
+                        await _syncAndRefreshAll(context);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // ── Scheduled Leave / Vacation Card ───────────────────────
+          if (leaveProvider != null) ...[
+            Builder(
+              builder: (context) {
+                final leaves = leaveProvider!.getLeavesForCustomer(customer.id);
+                final shortFmt = DateFormat('d MMM y');
+
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.event_busy,
+                                size: 20, color: AppColors.warning),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Leave / Vacation',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () {
+                                ScheduleLeaveDialog.show(
+                                  context,
+                                  customer: customer,
+                                );
+                              },
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('Add Leave'),
+                            ),
+                          ],
+                        ),
+                        if (leaves.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 6),
+                            child: Text(
+                              'No leave or vacation dates scheduled.',
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 13,
+                              ),
+                            ),
+                          )
+                        else
+                          ...leaves.map((leave) {
+                            final rangeStr = leave.startDate == leave.endDate
+                                ? shortFmt.format(leave.startDate)
+                                : '${shortFmt.format(leave.startDate)} – ${shortFmt.format(leave.endDate)}';
+                            final meals = <String>[
+                              if (leave.cancelLunch) 'Lunch',
+                              if (leave.cancelDinner) 'Dinner',
+                            ].join(' & ');
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              leading: const Icon(Icons.date_range,
+                                  color: AppColors.warning, size: 20),
+                              title: Text(
+                                rangeStr,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                leave.reason != null
+                                    ? '$meals • ${leave.reason}'
+                                    : meals,
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete_outline,
+                                    color: AppColors.error, size: 20),
+                                tooltip: 'Remove Leave',
+                                onPressed: () async {
+                                  await leaveProvider!.deleteLeave(leave.id);
+                                  if (context.mounted) {
+                                    await _tryRead<DailyEntryProvider>(context)
+                                        ?.reload();
+                                    if (!context.mounted) return;
+                                    _tryRead<MonthlyBillProvider>(context)
+                                        ?.loadBills();
+                                    _tryRead<PaymentProvider>(context)
+                                        ?.loadPayments();
+                                  }
+                                },
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 16),
           ],

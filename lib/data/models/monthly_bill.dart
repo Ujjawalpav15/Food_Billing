@@ -20,10 +20,10 @@ class MonthlyBill extends HiveObject {
   int billingMonth; // 1-12
 
   @HiveField(4)
-  int breakfastCount;
+  int lunchCount;
 
   @HiveField(5)
-  int breakfastTotalPaisa;
+  int lunchTotalPaisa;
 
   @HiveField(6)
   int dinnerCount;
@@ -63,8 +63,8 @@ class MonthlyBill extends HiveObject {
     required this.customerId,
     required this.billingYear,
     required this.billingMonth,
-    required this.breakfastCount,
-    required this.breakfastTotalPaisa,
+    required this.lunchCount,
+    required this.lunchTotalPaisa,
     required this.dinnerCount,
     required this.dinnerTotalPaisa,
     required this.additionalItemsTotalPaisa,
@@ -80,7 +80,7 @@ class MonthlyBill extends HiveObject {
 
   /// Total charges for this month.
   int get totalChargesPaisa =>
-      breakfastTotalPaisa +
+      lunchTotalPaisa +
       dinnerTotalPaisa +
       additionalItemsTotalPaisa +
       adjustmentsTotalPaisa;

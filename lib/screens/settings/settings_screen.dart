@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money_utils.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/daily_entry_provider.dart';
+import '../../providers/meal_leave_provider.dart';
 import '../../providers/menu_item_provider.dart';
 import '../../providers/monthly_bill_provider.dart';
 import '../../providers/payment_provider.dart';
@@ -94,8 +96,8 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
 
-          // ── Default Meal Prices ───────────────────────────────────────
-          _SectionHeader(label: 'Default Meal Prices'),
+          // ── Default Meal Prices & Auto-Bill Schedule ─────────────────
+          _SectionHeader(label: 'Meal Prices & Auto-Bill Schedule'),
           Card(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -103,10 +105,11 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   _PriceRow(
                     icon: Icons.wb_sunny_outlined,
-                    iconColor: AppColors.breakfast,
-                    label: 'Breakfast',
-                    pricePaisa:
-                        profile?.defaultBreakfastPricePaisa ?? 0,
+                    iconColor: AppColors.lunch,
+                    label: 'Lunch',
+                    subtitle:
+                        'Auto-bills daily at ${_formatTime(profile?.lunchAutoBillHour ?? AppConstants.defaultLunchAutoBillHour, profile?.lunchAutoBillMinute ?? AppConstants.defaultLunchAutoBillMinute)}',
+                    pricePaisa: profile?.defaultLunchPricePaisa ?? 0,
                     onEdit: () => _openEdit(context),
                   ),
                   const Divider(height: 1),
@@ -114,8 +117,9 @@ class SettingsScreen extends StatelessWidget {
                     icon: Icons.nights_stay_outlined,
                     iconColor: AppColors.dinner,
                     label: 'Dinner',
-                    pricePaisa:
-                        profile?.defaultDinnerPricePaisa ?? 0,
+                    subtitle:
+                        'Auto-bills daily at ${_formatTime(profile?.dinnerAutoBillHour ?? AppConstants.defaultDinnerAutoBillHour, profile?.dinnerAutoBillMinute ?? AppConstants.defaultDinnerAutoBillMinute)}',
+                    pricePaisa: profile?.defaultDinnerPricePaisa ?? 0,
                     onEdit: () => _openEdit(context),
                   ),
                 ],
@@ -235,6 +239,11 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _formatTime(int hour, int minute) {
+    final dt = DateTime(2026, 1, 1, hour, minute);
+    return DateFormat('h:mm a').format(dt);
   }
 
   void _openEdit(BuildContext context) {
@@ -388,6 +397,9 @@ class SettingsScreen extends StatelessWidget {
         context.read<ShopProfileProvider>().reload();
         context.read<CustomerProvider>().loadCustomers();
         context.read<MenuItemProvider>().loadMenuItems();
+        try {
+          context.read<MealLeaveProvider>().loadLeaves();
+        } catch (_) {}
         context.read<DailyEntryProvider>().reload();
         context.read<MonthlyBillProvider>().loadBills();
         context.read<PaymentProvider>().loadPayments();
@@ -504,6 +516,7 @@ class _PriceRow extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final String label;
+  final String? subtitle;
   final int pricePaisa;
   final VoidCallback onEdit;
 
@@ -511,6 +524,7 @@ class _PriceRow extends StatelessWidget {
     required this.icon,
     required this.iconColor,
     required this.label,
+    this.subtitle,
     required this.pricePaisa,
     required this.onEdit,
   });
@@ -524,8 +538,20 @@ class _PriceRow extends StatelessWidget {
           Icon(icon, color: iconColor, size: 22),
           const SizedBox(width: 14),
           Expanded(
-            child: Text(label,
-                style: Theme.of(context).textTheme.bodyLarge),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: Theme.of(context).textTheme.bodyLarge),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: AppColors.textSecondary),
+                  ),
+              ],
+            ),
           ),
           Text(
             MoneyUtils.formatNprFromPaisa(pricePaisa),

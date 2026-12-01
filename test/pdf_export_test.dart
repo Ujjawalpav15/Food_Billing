@@ -39,8 +39,8 @@ void main() {
     customerId: 'cust-101',
     billingYear: 2026,
     billingMonth: 10,
-    breakfastCount: 25,
-    breakfastTotalPaisa: 212500, // 25 * 85.00 = 2,125.00
+    lunchCount: 25,
+    lunchTotalPaisa: 212500, // 25 * 85.00 = 2,125.00
     dinnerCount: 28,
     dinnerTotalPaisa: 238000, // 28 * 85.00 = 2,380.00
     additionalItemsTotalPaisa: 45000, // 450.00
@@ -86,7 +86,7 @@ void main() {
 
       // Verify headers
       expect(csv, contains('Customer Name,Phone Number,Notes / Details'));
-      expect(csv, contains('Breakfast Count,Breakfast Total (NPR)'));
+      expect(csv, contains('Lunch Count,Lunch Total (NPR)'));
       expect(csv, contains('Net Outstanding Balance (NPR),Bill Status'));
 
       // Verify row values
@@ -101,7 +101,7 @@ void main() {
           id: 'item-1',
           date: DateTime(2026, 10, 1),
           type: LedgerItemType.meal,
-          title: 'Breakfast',
+          title: 'Lunch',
           subtitle: 'Mess meal entry',
           amountPaisa: 8500,
           runningBalancePaisa: 8500,
@@ -135,7 +135,7 @@ void main() {
       expect(csv, contains('# Customer Ledger: Aayush Shrestha'));
       expect(csv, contains('# Closing Balance: NPR 45.00'));
       expect(csv, contains('Date,Type,Description,Subtitle,Debit Charge (NPR),Credit Payment (NPR),Running Balance (NPR)'));
-      expect(csv, contains('2026-10-01,MEAL,Breakfast,Mess meal entry,85.00,0.00,85.00'));
+      expect(csv, contains('2026-10-01,MEAL,Lunch,Mess meal entry,85.00,0.00,85.00'));
       expect(csv, contains('2026-10-02,ADDITIONALITEM,Cold Drink,Qty: 1,60.00,0.00,145.00'));
       expect(csv, contains('2026-10-05,PAYMENT,Payment Received,E-Sewa,0.00,100.00,45.00'));
     });
@@ -192,7 +192,7 @@ void main() {
           id: 'item-1',
           date: DateTime(2026, 10, 1),
           type: LedgerItemType.meal,
-          title: 'Breakfast & Dinner',
+          title: 'Lunch & Dinner',
           subtitle: 'Day 1 meals',
           amountPaisa: 17000,
           runningBalancePaisa: 17000,

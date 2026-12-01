@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/customer.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/daily_entry_provider.dart';
+import '../../providers/meal_leave_provider.dart';
+import '../../providers/monthly_bill_provider.dart';
+import '../../providers/payment_provider.dart';
 import '../customers/add_edit_customer_dialog.dart';
 import 'add_extra_items_dialog.dart';
+import 'schedule_leave_dialog.dart';
 
 class DailyEntryScreen extends StatefulWidget {
   const DailyEntryScreen({super.key});
@@ -25,7 +30,26 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
     super.dispose();
   }
 
-  Future<void> _pickDate(BuildContext context, DailyEntryProvider provider) async {
+  T? _tryRead<T>() {
+    try {
+      return Provider.of<T>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _refreshBillingProviders() {
+    _tryRead<MonthlyBillProvider>()?.loadBills();
+    _tryRead<PaymentProvider>()?.loadPayments();
+  }
+
+  String _formatTimeOfDay(int hour, int minute) {
+    final dt = DateTime(2026, 1, 1, hour, minute);
+    return DateFormat('h:mm a').format(dt);
+  }
+
+  Future<void> _pickDate(
+      BuildContext context, DailyEntryProvider provider) async {
     final picked = await showDatePicker(
       context: context,
       initialDate: provider.selectedDate,
@@ -37,46 +61,128 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
     }
   }
 
-  void _confirmClearDay(
-      BuildContext context, DailyEntryProvider dailyProvider, List<Customer> customers) {
+  void _confirmClearDay(BuildContext context, DailyEntryProvider dailyProvider,
+      List<Customer> customers) {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear All Meals?'),
+        title: const Text('Cancel All Meals?'),
         content: Text(
-          'This will unmark all breakfast and dinner records for all ${customers.length} customers on ${DateFormat('d MMMM y').format(dailyProvider.selectedDate)}.\n\nExtra item orders will not be removed.',
+          'This will cancel all lunch and dinner records for all ${customers.length} customers on ${DateFormat('d MMMM y').format(dailyProvider.selectedDate)}.\n\nExtra item orders will not be removed.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('Back'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
             ),
-            onPressed: () {
+            onPressed: () async {
               Navigator.of(ctx).pop();
-              dailyProvider.clearDayMeals(customers);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('All meals cleared for selected day'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
+              await dailyProvider.clearDayMeals(customers);
+              _refreshBillingProviders();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('All meals cancelled for selected day'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
             },
-            child: const Text('Clear All'),
+            child: const Text('Cancel All'),
           ),
         ],
       ),
     );
   }
 
+  Future<void> _handleMealTap(
+    BuildContext context,
+    DailyEntryProvider dailyProvider,
+    Customer customer, {
+    required bool isLunch,
+    required MealDisplayStatus status,
+  }) async {
+    if (status == MealDisplayStatus.onLeave) {
+      final mealName = isLunch ? 'Lunch' : 'Dinner';
+      final leave = dailyProvider.getLeaveForCustomerMeal(
+        customer.id,
+        isLunch: isLunch,
+      );
+      final fmt = DateFormat('d MMM');
+      final range = leave == null
+          ? 'selected date'
+          : (leave.startDate == leave.endDate
+              ? fmt.format(leave.startDate)
+              : '${fmt.format(leave.startDate)} – ${fmt.format(leave.endDate)}');
+
+      final action = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('${customer.name} is On Leave'),
+          content: Text(
+            '$mealName is paused under scheduled leave ($range)'
+            '${leave?.reason != null ? '\nReason: ${leave!.reason}' : ''}.\n\n'
+            'Did ${customer.name} have $mealName today anyway?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Keep on Leave'),
+            ),
+            if (leave != null)
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop('remove_leave'),
+                child: const Text('End Leave'),
+              ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop('override'),
+              child: Text('Mark $mealName Served'),
+            ),
+          ],
+        ),
+      );
+
+      if (!context.mounted || action == null) return;
+
+      if (action == 'override') {
+        if (isLunch) {
+          await dailyProvider.markLunchServed(customer.id);
+        } else {
+          await dailyProvider.markDinnerServed(customer.id);
+        }
+        _refreshBillingProviders();
+      } else if (action == 'remove_leave' && leave != null) {
+        final leaveProvider = _tryRead<MealLeaveProvider>();
+        if (leaveProvider != null) {
+          await leaveProvider.deleteLeave(leave.id);
+          await dailyProvider.reload();
+          _refreshBillingProviders();
+        }
+      }
+      return;
+    }
+
+    if (isLunch) {
+      await dailyProvider.toggleLunch(customer.id, customer: customer);
+    } else {
+      await dailyProvider.toggleDinner(customer.id, customer: customer);
+    }
+    _refreshBillingProviders();
+  }
+
   @override
   Widget build(BuildContext context) {
     final customerProvider = context.watch<CustomerProvider>();
     final dailyProvider = context.watch<DailyEntryProvider>();
+    // Watch MealLeaveProvider if present so leave changes rebuild immediately.
+    try {
+      context.watch<MealLeaveProvider>();
+    } catch (_) {}
 
     final allActiveCustomers = customerProvider.activeCustomers;
     final filteredCustomers = allActiveCustomers.where((c) {
@@ -88,6 +194,32 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
 
     final dateFormatted =
         DateFormat('EEE, d MMM y').format(dailyProvider.selectedDate);
+    final profile = dailyProvider.shopProfile;
+    final lunchTimeStr = _formatTimeOfDay(
+      profile?.lunchAutoBillHour ?? AppConstants.defaultLunchAutoBillHour,
+      profile?.lunchAutoBillMinute ?? AppConstants.defaultLunchAutoBillMinute,
+    );
+    final dinnerTimeStr = _formatTimeOfDay(
+      profile?.dinnerAutoBillHour ?? AppConstants.defaultDinnerAutoBillHour,
+      profile?.dinnerAutoBillMinute ?? AppConstants.defaultDinnerAutoBillMinute,
+    );
+
+    final scheduledLunchCount = dailyProvider.countLunchWithStatus(
+      allActiveCustomers,
+      MealDisplayStatus.scheduled,
+    );
+    final scheduledDinnerCount = dailyProvider.countDinnerWithStatus(
+      allActiveCustomers,
+      MealDisplayStatus.scheduled,
+    );
+    final cancelledLunchCount = dailyProvider.countLunchWithStatus(
+      allActiveCustomers,
+      MealDisplayStatus.cancelled,
+    );
+    final cancelledDinnerCount = dailyProvider.countDinnerWithStatus(
+      allActiveCustomers,
+      MealDisplayStatus.cancelled,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -96,21 +228,25 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
           PopupMenuButton<String>(
             tooltip: 'Bulk Actions',
             icon: const Icon(Icons.playlist_add_check),
-            onSelected: (val) {
+            onSelected: (val) async {
               if (allActiveCustomers.isEmpty) return;
 
               switch (val) {
-                case 'mark_all_breakfast':
-                  dailyProvider.bulkSetBreakfast(allActiveCustomers, true);
+                case 'cancel_all_lunch':
+                  await dailyProvider.bulkSetLunch(allActiveCustomers, false);
+                  _refreshBillingProviders();
                   break;
-                case 'unmark_all_breakfast':
-                  dailyProvider.bulkSetBreakfast(allActiveCustomers, false);
+                case 'mark_all_lunch':
+                  await dailyProvider.bulkSetLunch(allActiveCustomers, true);
+                  _refreshBillingProviders();
+                  break;
+                case 'cancel_all_dinner':
+                  await dailyProvider.bulkSetDinner(allActiveCustomers, false);
+                  _refreshBillingProviders();
                   break;
                 case 'mark_all_dinner':
-                  dailyProvider.bulkSetDinner(allActiveCustomers, true);
-                  break;
-                case 'unmark_all_dinner':
-                  dailyProvider.bulkSetDinner(allActiveCustomers, false);
+                  await dailyProvider.bulkSetDinner(allActiveCustomers, true);
+                  _refreshBillingProviders();
                   break;
                 case 'clear_all':
                   _confirmClearDay(context, dailyProvider, allActiveCustomers);
@@ -119,43 +255,45 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
             },
             itemBuilder: (ctx) => [
               const PopupMenuItem(
-                value: 'mark_all_breakfast',
+                value: 'cancel_all_lunch',
                 child: Row(
                   children: [
-                    Icon(Icons.wb_sunny, color: AppColors.breakfast, size: 18),
+                    Icon(Icons.cancel_outlined,
+                        color: AppColors.error, size: 18),
                     SizedBox(width: 10),
-                    Text('Mark All Breakfast'),
+                    Text('Cancel All Lunch'),
                   ],
                 ),
               ),
               const PopupMenuItem(
-                value: 'unmark_all_breakfast',
+                value: 'mark_all_lunch',
                 child: Row(
                   children: [
-                    Icon(Icons.wb_sunny_outlined, size: 18),
+                    Icon(Icons.wb_sunny, color: AppColors.lunch, size: 18),
                     SizedBox(width: 10),
-                    Text('Unmark All Breakfast'),
+                    Text('Mark All Lunch Billed'),
                   ],
                 ),
               ),
               const PopupMenuDivider(),
+              const PopupMenuItem(
+                value: 'cancel_all_dinner',
+                child: Row(
+                  children: [
+                    Icon(Icons.cancel_outlined,
+                        color: AppColors.error, size: 18),
+                    SizedBox(width: 10),
+                    Text('Cancel All Dinner'),
+                  ],
+                ),
+              ),
               const PopupMenuItem(
                 value: 'mark_all_dinner',
                 child: Row(
                   children: [
                     Icon(Icons.nights_stay, color: AppColors.dinner, size: 18),
                     SizedBox(width: 10),
-                    Text('Mark All Dinner'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'unmark_all_dinner',
-                child: Row(
-                  children: [
-                    Icon(Icons.nights_stay_outlined, size: 18),
-                    SizedBox(width: 10),
-                    Text('Unmark All Dinner'),
+                    Text('Mark All Dinner Billed'),
                   ],
                 ),
               ),
@@ -166,7 +304,7 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
                   children: [
                     Icon(Icons.clear_all, color: AppColors.error, size: 18),
                     SizedBox(width: 10),
-                    Text('Clear All Meals',
+                    Text('Cancel All Meals',
                         style: TextStyle(color: AppColors.error)),
                   ],
                 ),
@@ -204,13 +342,16 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
                           const Icon(Icons.calendar_month,
                               size: 18, color: AppColors.primary),
                           const SizedBox(width: 8),
-                          Text(
-                            dailyProvider.isToday
-                                ? 'Today ($dateFormatted)'
-                                : dateFormatted,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                          Flexible(
+                            child: Text(
+                              dailyProvider.isToday
+                                  ? 'Today ($dateFormatted)'
+                                  : dateFormatted,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -240,35 +381,66 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             color: AppColors.cardBackground,
-            child: Row(
+            child: Column(
               children: [
-                Expanded(
-                  child: _StatCard(
-                    icon: Icons.wb_sunny,
-                    iconColor: AppColors.breakfast,
-                    label: 'Breakfast',
-                    count: dailyProvider.totalBreakfastCount,
-                    total: allActiveCustomers.length,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _StatCard(
+                        icon: Icons.wb_sunny,
+                        iconColor: AppColors.lunch,
+                        label: 'Lunch',
+                        count: dailyProvider.totalLunchCount,
+                        total: allActiveCustomers.length,
+                        sublabel: scheduledLunchCount > 0
+                            ? '$scheduledLunchCount auto • $cancelledLunchCount off'
+                            : (cancelledLunchCount > 0
+                                ? '$cancelledLunchCount cancelled'
+                                : null),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _StatCard(
+                        icon: Icons.nights_stay,
+                        iconColor: AppColors.dinner,
+                        label: 'Dinner',
+                        count: dailyProvider.totalDinnerCount,
+                        total: allActiveCustomers.length,
+                        sublabel: scheduledDinnerCount > 0
+                            ? '$scheduledDinnerCount auto • $cancelledDinnerCount off'
+                            : (cancelledDinnerCount > 0
+                                ? '$cancelledDinnerCount cancelled'
+                                : null),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _StatCard(
+                        icon: Icons.egg_outlined,
+                        iconColor: AppColors.accent,
+                        label: 'Extras',
+                        count: dailyProvider.totalExtraItemsCount,
+                        total: null,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _StatCard(
-                    icon: Icons.nights_stay,
-                    iconColor: AppColors.dinner,
-                    label: 'Dinner',
-                    count: dailyProvider.totalDinnerCount,
-                    total: allActiveCustomers.length,
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.info.withAlpha(15),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _StatCard(
-                    icon: Icons.egg_outlined,
-                    iconColor: AppColors.accent,
-                    label: 'Extras',
-                    count: dailyProvider.totalExtraItemsCount,
-                    total: null,
+                  child: Text(
+                    'Auto-bills regular meals at $lunchTimeStr (Lunch) & $dinnerTimeStr (Dinner). Tap a meal to cancel/restore, or tap Leave for vacation.',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.info,
+                    ),
                   ),
                 ),
               ],
@@ -327,7 +499,7 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
                           ),
                           const SizedBox(height: 6),
                           const Text(
-                            'Add customers to start recording daily breakfast and dinner.',
+                            'Add customers to start tracking daily lunch and dinner.',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.textSecondary),
                           ),
@@ -356,22 +528,23 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
                           final customer = filteredCustomers[index];
-                          final mealEntry = dailyProvider
-                              .getMealEntryForCustomer(customer.id);
-                          final hadBreakfast =
-                              mealEntry?.hadBreakfast ?? false;
-                          final hadDinner = mealEntry?.hadDinner ?? false;
+                          final lunchStatus =
+                              dailyProvider.getLunchStatus(customer);
+                          final dinnerStatus =
+                              dailyProvider.getDinnerStatus(customer);
                           final extras = dailyProvider
                               .getExtrasForCustomer(customer.id);
                           final extraCount =
                               extras.fold(0, (sum, e) => sum + e.quantity);
+                          final isOnLeave =
+                              lunchStatus == MealDisplayStatus.onLeave ||
+                                  dinnerStatus == MealDisplayStatus.onLeave;
 
                           return Card(
                             elevation: 1,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
-                              side: const BorderSide(
-                                  color: AppColors.divider),
+                              side: const BorderSide(color: AppColors.divider),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(12),
@@ -423,93 +596,180 @@ class _DailyEntryScreenState extends State<DailyEntryScreen> {
                                           ],
                                         ),
                                       ),
-                                      // Extras Badge / Button
-                                      InkWell(
-                                        borderRadius:
-                                            BorderRadius.circular(8),
-                                        onTap: () {
-                                          AddExtraItemsDialog.show(
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+
+                                  // Quick Meal Action Buttons
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _MealActionButton(
+                                          label: 'Lunch',
+                                          icon: Icons.wb_sunny,
+                                          status: lunchStatus,
+                                          activeColor: AppColors.lunch,
+                                          scheduledTimeStr: lunchTimeStr,
+                                          onTap: () => _handleMealTap(
                                             context,
-                                            customer: customer,
-                                          );
-                                        },
-                                        child: Container(
-                                          padding:
-                                              const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 6,
+                                            dailyProvider,
+                                            customer,
+                                            isLunch: true,
+                                            status: lunchStatus,
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: extraCount > 0
-                                                ? AppColors.accent.withAlpha(25)
-                                                : AppColors.surface,
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                            border: Border.all(
-                                              color: extraCount > 0
-                                                  ? AppColors.accent
-                                                  : AppColors.divider,
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.egg_outlined,
-                                                size: 16,
-                                                color: extraCount > 0
-                                                    ? AppColors.accent
-                                                    : AppColors.textSecondary,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                extraCount > 0
-                                                    ? '+$extraCount Extra'
-                                                    : '+ Extra',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: extraCount > 0
-                                                      ? AppColors.accent
-                                                      : AppColors.textSecondary,
-                                                ),
-                                              ),
-                                            ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: _MealActionButton(
+                                          label: 'Dinner',
+                                          icon: Icons.nights_stay,
+                                          status: dinnerStatus,
+                                          activeColor: AppColors.dinner,
+                                          scheduledTimeStr: dinnerTimeStr,
+                                          onTap: () => _handleMealTap(
+                                            context,
+                                            dailyProvider,
+                                            customer,
+                                            isLunch: false,
+                                            status: dinnerStatus,
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 10),
+                                  const SizedBox(height: 8),
 
-                                  // Quick Meal Toggle Buttons
+                                  // Secondary Row: Leave & Extra Items
                                   Row(
                                     children: [
-                                      // Breakfast Button
                                       Expanded(
-                                        child: _MealToggleButton(
-                                          label: 'Breakfast',
-                                          icon: Icons.wb_sunny,
-                                          isActive: hadBreakfast,
-                                          activeColor: AppColors.breakfast,
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
                                           onTap: () {
-                                            dailyProvider.toggleBreakfast(
-                                                customer.id);
+                                            ScheduleLeaveDialog.show(
+                                              context,
+                                              customer: customer,
+                                              initialDate:
+                                                  dailyProvider.selectedDate,
+                                            );
                                           },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: isOnLeave
+                                                  ? AppColors.warning
+                                                      .withAlpha(25)
+                                                  : AppColors.surface,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: isOnLeave
+                                                    ? AppColors.warning
+                                                    : AppColors.divider,
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  Icons.event_busy,
+                                                  size: 15,
+                                                  color: isOnLeave
+                                                      ? AppColors.warning
+                                                      : AppColors.textSecondary,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Flexible(
+                                                  child: Text(
+                                                    isOnLeave
+                                                        ? 'On Leave'
+                                                        : 'Leave',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: isOnLeave
+                                                          ? AppColors.warning
+                                                          : AppColors
+                                                              .textSecondary,
+                                                    ),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(width: 10),
-                                      // Dinner Button
                                       Expanded(
-                                        child: _MealToggleButton(
-                                          label: 'Dinner',
-                                          icon: Icons.nights_stay,
-                                          isActive: hadDinner,
-                                          activeColor: AppColors.dinner,
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
                                           onTap: () {
-                                            dailyProvider
-                                                .toggleDinner(customer.id);
+                                            AddExtraItemsDialog.show(
+                                              context,
+                                              customer: customer,
+                                            );
                                           },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: extraCount > 0
+                                                  ? AppColors.accent
+                                                      .withAlpha(25)
+                                                  : AppColors.surface,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: extraCount > 0
+                                                    ? AppColors.accent
+                                                    : AppColors.divider,
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  Icons.egg_outlined,
+                                                  size: 15,
+                                                  color: extraCount > 0
+                                                      ? AppColors.accent
+                                                      : AppColors.textSecondary,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Flexible(
+                                                  child: Text(
+                                                    extraCount > 0
+                                                        ? '+$extraCount Extra'
+                                                        : '+ Extra',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: extraCount > 0
+                                                          ? AppColors.accent
+                                                          : AppColors
+                                                              .textSecondary,
+                                                    ),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -533,6 +793,7 @@ class _StatCard extends StatelessWidget {
   final String label;
   final int count;
   final int? total;
+  final String? sublabel;
 
   const _StatCard({
     required this.icon,
@@ -540,6 +801,7 @@ class _StatCard extends StatelessWidget {
     required this.label,
     required this.count,
     this.total,
+    this.sublabel,
   });
 
   @override
@@ -558,12 +820,15 @@ class _StatCard extends StatelessWidget {
             children: [
               Icon(icon, size: 14, color: iconColor),
               const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: iconColor,
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: iconColor,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -576,65 +841,154 @@ class _StatCard extends StatelessWidget {
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
+            overflow: TextOverflow.ellipsis,
           ),
+          if (sublabel != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              sublabel!,
+              style: const TextStyle(
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _MealToggleButton extends StatelessWidget {
+class _MealActionButton extends StatelessWidget {
   final String label;
   final IconData icon;
-  final bool isActive;
+  final MealDisplayStatus status;
   final Color activeColor;
+  final String scheduledTimeStr;
   final VoidCallback onTap;
 
-  const _MealToggleButton({
+  const _MealActionButton({
     required this.label,
     required this.icon,
-    required this.isActive,
+    required this.status,
     required this.activeColor,
+    required this.scheduledTimeStr,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    Color bgColor;
+    Color borderColor;
+    Color textColor;
+    Color subColor;
+    IconData badgeIcon;
+    String titleText;
+    String subtitleText;
+
+    switch (status) {
+      case MealDisplayStatus.billed:
+        bgColor = activeColor;
+        borderColor = activeColor;
+        textColor = Colors.white;
+        subColor = Colors.white.withAlpha(220);
+        badgeIcon = Icons.check_circle;
+        titleText = '$label • Billed';
+        subtitleText = 'Tap to cancel';
+        break;
+      case MealDisplayStatus.scheduled:
+        bgColor = activeColor.withAlpha(22);
+        borderColor = activeColor.withAlpha(140);
+        textColor = AppColors.textPrimary;
+        subColor = activeColor;
+        badgeIcon = Icons.schedule;
+        titleText = '$label • Auto';
+        subtitleText = '$scheduledTimeStr • Tap to cancel';
+        break;
+      case MealDisplayStatus.cancelled:
+        bgColor = AppColors.error.withAlpha(15);
+        borderColor = AppColors.error.withAlpha(120);
+        textColor = AppColors.error;
+        subColor = AppColors.textSecondary;
+        badgeIcon = Icons.cancel_outlined;
+        titleText = '$label • Cancelled';
+        subtitleText = 'Tap to restore';
+        break;
+      case MealDisplayStatus.onLeave:
+        bgColor = AppColors.warning.withAlpha(18);
+        borderColor = AppColors.warning.withAlpha(120);
+        textColor = AppColors.warning;
+        subColor = AppColors.textSecondary;
+        badgeIcon = Icons.event_busy;
+        titleText = '$label • On Leave';
+        subtitleText = 'Tap to override';
+        break;
+      case MealDisplayStatus.off:
+        bgColor = Colors.transparent;
+        borderColor = AppColors.divider;
+        textColor = AppColors.textSecondary;
+        subColor = AppColors.textHint;
+        badgeIcon = Icons.add_circle_outline;
+        titleText = '+ Add $label';
+        subtitleText = 'Not on auto-plan';
+        break;
+    }
+
     return Material(
-      color: isActive ? activeColor : Colors.transparent,
+      color: bgColor,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(
-          color: isActive ? activeColor : AppColors.divider,
-          width: 1.5,
-        ),
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: borderColor, width: 1.4),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 icon,
                 size: 16,
-                color: isActive ? Colors.white : AppColors.textSecondary,
+                color: status == MealDisplayStatus.billed
+                    ? Colors.white
+                    : (status == MealDisplayStatus.off
+                        ? AppColors.textSecondary
+                        : textColor),
               ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: isActive ? Colors.white : AppColors.textPrimary,
+              const SizedBox(width: 7),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      titleText,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      subtitleText,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: subColor,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
-              if (isActive) ...[
-                const SizedBox(width: 6),
-                const Icon(Icons.check, size: 14, color: Colors.white),
-              ],
+              Icon(
+                badgeIcon,
+                size: 15,
+                color: status == MealDisplayStatus.billed
+                    ? Colors.white
+                    : textColor,
+              ),
             ],
           ),
         ),

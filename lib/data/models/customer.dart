@@ -26,6 +26,15 @@ class Customer extends HiveObject {
   @HiveField(6)
   String? notes;
 
+  @HiveField(7)
+  bool autoLunch;
+
+  @HiveField(8)
+  bool autoDinner;
+
+  @HiveField(9)
+  DateTime? autoBillingStartDate;
+
   Customer({
     required this.id,
     required this.name,
@@ -34,5 +43,8 @@ class Customer extends HiveObject {
     required this.createdAt,
     required this.updatedAt,
     this.notes,
+    this.autoLunch = true,
+    this.autoDinner = true,
+    this.autoBillingStartDate,
   });
 }

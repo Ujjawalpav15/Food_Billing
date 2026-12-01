@@ -34,7 +34,7 @@ class DashboardScreen extends StatelessWidget {
     final totalActiveCount = activeCustomers.length;
 
     // Today's attendance
-    final breakfasts = dailyProvider.totalBreakfastCount;
+    final lunches = dailyProvider.totalLunchCount;
     final dinners = dailyProvider.totalDinnerCount;
     final extras = dailyProvider.totalExtraItemsCount;
 
@@ -82,7 +82,7 @@ class DashboardScreen extends StatelessWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          dailyProvider.reload();
+          await dailyProvider.syncAndReload();
           billProvider.loadBills();
           paymentProvider.loadPayments();
           customerProvider.loadCustomers();
@@ -243,9 +243,9 @@ class DashboardScreen extends StatelessWidget {
                         Expanded(
                           child: _MealStatPill(
                             icon: Icons.wb_sunny,
-                            color: AppColors.breakfast,
-                            label: 'Breakfast',
-                            count: breakfasts,
+                            color: AppColors.lunch,
+                            label: 'Lunch',
+                            count: lunches,
                             total: totalActiveCount,
                           ),
                         ),
@@ -327,7 +327,7 @@ class DashboardScreen extends StatelessWidget {
                 Expanded(
                   child: _QuickActionCard(
                     icon: Icons.restaurant_menu,
-                    color: AppColors.breakfast,
+                    color: AppColors.lunch,
                     title: 'Menu & Rates',
                     subtitle: 'Manage items',
                     onTap: () => Navigator.of(context).push(MenuScreen.route()),

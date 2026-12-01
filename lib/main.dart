@@ -6,12 +6,15 @@ import 'data/repositories/additional_item_entry_repository.dart';
 import 'data/repositories/adjustment_repository.dart';
 import 'data/repositories/customer_repository.dart';
 import 'data/repositories/meal_entry_repository.dart';
+import 'data/repositories/meal_leave_repository.dart';
 import 'data/repositories/menu_item_repository.dart';
 import 'data/repositories/monthly_bill_repository.dart';
 import 'data/repositories/payment_repository.dart';
 import 'data/repositories/shop_profile_repository.dart';
+import 'domain/meal_auto_sync_service.dart';
 import 'providers/customer_provider.dart';
 import 'providers/daily_entry_provider.dart';
+import 'providers/meal_leave_provider.dart';
 import 'providers/menu_item_provider.dart';
 import 'providers/monthly_bill_provider.dart';
 import 'providers/payment_provider.dart';
@@ -27,14 +30,27 @@ void main() async {
   final shopRepo = ShopProfileRepository();
   final menuRepo = MenuItemRepository();
   final mealRepo = MealEntryRepository();
+  final leaveRepo = MealLeaveRepository();
   final extraRepo = AdditionalItemEntryRepository();
   final adjustmentRepo = AdjustmentRepository();
   final paymentRepo = PaymentRepository();
   final billRepo = MonthlyBillRepository();
 
+  final syncService = MealAutoSyncService(
+    customerRepo: customerRepo,
+    mealRepo: mealRepo,
+    leaveRepo: leaveRepo,
+    shopRepo: shopRepo,
+    billRepo: billRepo,
+  );
+
+  // Sync due auto-billed meals up to right now before providers load.
+  await syncService.syncMeals();
+
   runApp(
     MultiProvider(
       providers: [
+        Provider<MealAutoSyncService>.value(value: syncService),
         ChangeNotifierProvider(
           create: (_) => ShopProfileProvider(shopRepo),
         ),
@@ -45,10 +61,19 @@ void main() async {
           create: (_) => MenuItemProvider(menuRepo),
         ),
         ChangeNotifierProvider(
+          create: (_) => MealLeaveProvider(
+            leaveRepo: leaveRepo,
+            syncService: syncService,
+          ),
+        ),
+        ChangeNotifierProvider(
           create: (_) => DailyEntryProvider(
             mealRepo: mealRepo,
             extraRepo: extraRepo,
             shopRepo: shopRepo,
+            customerRepo: customerRepo,
+            leaveRepo: leaveRepo,
+            syncService: syncService,
           ),
         ),
         ChangeNotifierProvider(
@@ -60,6 +85,7 @@ void main() async {
             paymentRepo: paymentRepo,
             customerRepo: customerRepo,
             shopRepo: shopRepo,
+            syncService: syncService,
           ),
         ),
         ChangeNotifierProvider(

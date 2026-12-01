@@ -103,6 +103,8 @@ class CustomerProvider extends ChangeNotifier {
     required String name,
     String? phoneNumber,
     String? notes,
+    bool autoLunch = true,
+    bool autoDinner = true,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -119,6 +121,9 @@ class CustomerProvider extends ChangeNotifier {
         createdAt: now,
         updatedAt: now,
         notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
+        autoLunch: autoLunch,
+        autoDinner: autoDinner,
+        autoBillingStartDate: now,
       );
 
       await _repository.addCustomer(customer);
@@ -139,6 +144,8 @@ class CustomerProvider extends ChangeNotifier {
     required String name,
     String? phoneNumber,
     String? notes,
+    bool? autoLunch,
+    bool? autoDinner,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -155,6 +162,8 @@ class CustomerProvider extends ChangeNotifier {
       existing.phoneNumber =
           phoneNumber?.trim().isEmpty == true ? null : phoneNumber?.trim();
       existing.notes = notes?.trim().isEmpty == true ? null : notes?.trim();
+      if (autoLunch != null) existing.autoLunch = autoLunch;
+      if (autoDinner != null) existing.autoDinner = autoDinner;
 
       await _repository.updateCustomer(existing);
       _customers = _repository.getAllCustomers();
@@ -165,6 +174,28 @@ class CustomerProvider extends ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  /// Update only a customer's regular auto-billing meal plan.
+  Future<bool> updateMealPlan({
+    required String id,
+    required bool autoLunch,
+    required bool autoDinner,
+  }) async {
+    try {
+      final existing = _repository.getCustomer(id);
+      if (existing == null) return false;
+      existing.autoLunch = autoLunch;
+      existing.autoDinner = autoDinner;
+      await _repository.updateCustomer(existing);
+      _customers = _repository.getAllCustomers();
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Failed to update meal plan: $e';
+      notifyListeners();
+      return false;
     }
   }
 
@@ -194,7 +225,14 @@ class CustomerProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.activateCustomer(id);
+      final existing = _repository.getCustomer(id);
+      if (existing != null) {
+        existing.isActive = true;
+        existing.autoBillingStartDate = DateTime.now();
+        await _repository.updateCustomer(existing);
+      } else {
+        await _repository.activateCustomer(id);
+      }
       _customers = _repository.getAllCustomers();
       return true;
     } catch (e) {
